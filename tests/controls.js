@@ -62,6 +62,18 @@ try {
   await visible('.progress-panel');
   await tap('rank', at(4));
   await visible('.trail');
+  const sizes = await p
+    .locator('.map-indicator button')
+    .evaluateAll((buttons) => buttons.map((btn) => [btn.offsetWidth, btn.offsetHeight]));
+  assert.equal(sizes.length, 5);
+  assert.ok(
+    sizes.every(([w, h]) => w >= 24 && h >= 24),
+    'Each group dot needs enough room for a tap',
+  );
+  await p.locator('.map-indicator button').first().tap();
+  await visible('.map-indicator [data-index="0"][aria-current=true]');
+  await p.locator('.map-indicator button').last().tap();
+  await visible('.map-indicator [data-index="4"][aria-current=true]');
   await tap('open-level', '[data-id="50"]');
   await visible('.job-plan');
   await tap('work-piece', '[data-cut="1"]');
