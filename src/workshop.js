@@ -6,6 +6,7 @@ import { newDraft, ready, advance } from './puzzles.js';
 import { finish, nextLevel } from './store.js';
 import { spinButtons } from './turntable.js';
 import { finishedToy } from './playtime.js';
+import { pages } from './story.js';
 import { nail, fit, paint } from './assembly.js';
 import { sand, measure, angle, drill, joint, plan, brace } from './bench.js';
 
@@ -203,6 +204,7 @@ export function startWorkshop({ app, state, player, level, save, go, pop }) {
     const total = Object.keys(player.wins).length,
       chapterIndex = chapter(id);
     const full = firstWin && total === 50;
+    const storyPage = firstWin && total % 10 === 0 ? total / 10 : 0;
     const badge = Array.from(
       { length: 10 },
       (_, i) => player.wins[10 * chapterIndex + i + 1],
@@ -225,12 +227,17 @@ export function startWorkshop({ app, state, player, level, save, go, pop }) {
       </div>
       ${
         full
-          ? `<button class="win-detail paper master-award" data-action="certificate">
-          ${art('chip', 'winner')}
-          <span>Master Carpenter<b>${icon('award')}My certificate</b></span>
+          ? `<div class="win-detail paper master-award">
+          <button data-action="story" data-index="5">${art('book', 'winner')}Last page</button>
+          <button data-action="certificate"><span>Master Carpenter<b>${icon('award')}My certificate</b></span></button>
+        </div>`
+          : storyPage
+            ? `<button class="win-detail paper story-reward" data-action="story" data-index="${storyPage}">
+          ${art('book', 'winner')}
+          <span>New story page!<b>${pages[storyPage].title}</b></span>
           ${icon('right')}
         </button>`
-          : `<div class="win-detail paper">
+            : `<div class="win-detail paper">
           ${art(['sky', 'clover', 'fern', 'chip'][id % 4 === 1 ? 0 : id % 4], 'winner')}
           <div><h2>${total} / 50 projects</h2><p>${level.lesson}</p></div>
         </div>`

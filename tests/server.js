@@ -2,7 +2,11 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromium } from 'playwright';
+import { chromium, firefox, webkit } from 'playwright';
+
+const engine = { chromium, firefox, webkit }[process.env.ENGINE || 'chromium'];
+if (!engine) throw Error('Set ENGINE to chromium, firefox or webkit');
+export const mobile = engine !== firefox;
 
 const type = {
   '.html': 'text/html',
@@ -33,7 +37,9 @@ export async function launch() {
   });
   if (!process.env.URL) await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const url = process.env.URL || 'http://127.0.0.1:' + server.address().port + base;
-  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
+  const browser = await engine.launch({
+    executablePath: engine === chromium ? process.env.CHROMIUM_PATH || undefined : undefined,
+  });
   return {
     browser,
     url,

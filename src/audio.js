@@ -79,7 +79,9 @@ export function fx(name = 'click') {
       hit(670, 0.105, 0.1, 0, 320);
   }
 }
+let currentSpeech;
 export function hush() {
+  currentSpeech = null;
   window.speechSynthesis?.cancel();
 }
 // Some voices read "cm" as two letters and skip the math symbols.
@@ -94,13 +96,17 @@ export function spoken(text) {
     .replaceAll('=', 'equals');
 }
 export function readAloud(text) {
-  if (!enabled || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return false;
+  if (!enabled || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return null;
   hush();
   const speech = new SpeechSynthesisUtterance(spoken(text));
   speech.lang = 'en-US';
   speech.rate = 0.9;
   const voice = speechSynthesis.getVoices().find((v) => v.lang.startsWith('en') && v.localService);
   if (voice) speech.voice = voice;
+  currentSpeech = speech;
   speechSynthesis.speak(speech);
-  return true;
+  // A dialog's asynchronous close event can arrive after the next step starts.
+  return () => {
+    if (currentSpeech === speech) hush();
+  };
 }

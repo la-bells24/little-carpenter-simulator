@@ -8,6 +8,7 @@ export const makePlayer = (name = 'Builder', face = 0) => ({
   wins: {},
   drafts: {},
   last: 1,
+  readTo: 0,
   designs: [],
   desk: null,
 });
@@ -19,7 +20,7 @@ export const fresh = () => ({
   narrator: false,
 });
 const inRange = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
-const validId = (id) => inRange(+id, 1, 50);
+const validId = (id) => inRange(+id, 1, 50) && String(+id) === String(id);
 const validDesk = (d) =>
   d && Array.isArray(d.pieces) && d.pieces.length <= 160 && d.pieces.every(safePiece);
 
@@ -37,6 +38,8 @@ export function recover(data) {
         p.wins[id] = { stars: win.stars, color: win.color };
       }
     }
+    if (inRange(item.readTo, 1, 1 + Math.floor(Object.keys(p.wins).length / 10)))
+      p.readTo = item.readTo;
     for (const [id, d] of Object.entries(item.drafts || {})) {
       if (
         validId(id) &&
@@ -54,7 +57,8 @@ export function recover(data) {
     return p;
   });
   if (inRange(data.current, 0, state.players.length - 1)) state.current = data.current;
-  for (const k of ['sound', 'calm', 'narrator']) if (typeof data[k] === 'boolean') state[k] = data[k];
+  for (const k of ['sound', 'calm', 'narrator'])
+    if (typeof data[k] === 'boolean') state[k] = data[k];
   return state;
 }
 

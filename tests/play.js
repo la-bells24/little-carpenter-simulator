@@ -1,10 +1,11 @@
 // Campaign regression through the published UI. No answer keys or writes to storage.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { launch } from './server.js';
+import { launch, mobile } from './server.js';
 import { level, levels } from '../src/levels.js';
 import { solvePlan, boardMark, braceDirection, holes, orderFor } from '../src/puzzles.js';
 import { key } from '../src/store.js';
+import { pages } from '../src/story.js';
 
 const { browser, url, close } = await launch();
 const [width, height] = (process.env.SIZE || '1024x768').split('x').map(Number);
@@ -15,7 +16,7 @@ const p = await browser.newPage({
   viewport: { width, height },
   reducedMotion: 'reduce',
   hasTouch: touch,
-  isMobile: touch,
+  isMobile: mobile && touch,
 });
 const errors = [];
 p.setDefaultTimeout(32000);
@@ -132,6 +133,17 @@ try {
     const pl = await read();
     assert.deepEqual(pl.wins[l.id], { stars: 3, color: id % 10 });
     assert.equal(pl.drafts[l.id], undefined);
+    const built = id - start + 1;
+    if (built % 10 === 0) {
+      await click('story');
+      await exists('.story-panel[open]');
+      assert.equal(await p.locator('dialog h3').innerText(), pages[built / 10].title);
+      await p.locator('.story-picture img').evaluate((img) => img.decode());
+      assert.equal((await read()).readTo, 1 + built / 10);
+      await click('dismiss');
+    } else {
+      assert.equal(await p.locator(sel('story')).count(), 0);
+    }
     assert.deepEqual(errors, []);
     console.log('Built', id, l.name, '·', count, 'steps');
     if (id < end) await click('open-level');

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { launch } from './server.js';
 import { key } from '../src/store.js';
+import { pages } from '../src/story.js';
 const { browser, url, close } = await launch();
 const context = await browser.newContext({
   reducedMotion: 'reduce',
@@ -46,9 +47,26 @@ try {
   await p.goto(url + '#free');
   await p.reload();
   await p.waitForSelector('.board');
+  // Check the real book reader offline, including the art on the last page.
+  await p.evaluate((key) => {
+    const state = JSON.parse(localStorage.getItem(key));
+    for (let i = 2; i <= 50; i++) state.players[0].wins[i] = { stars: 1, color: 0 };
+    localStorage.setItem(key, JSON.stringify(state));
+  }, key);
+  await p.reload();
+  await p.goto(url + '#story');
+  for (const [index, page] of pages.entries()) {
+    if (index) await p.locator('[data-action="story-page"]').click();
+    assert.equal(await p.locator('dialog h3').textContent(), page.title);
+    await p.locator('.story-picture img').evaluate((img) => img.decode());
+  }
+  await p.locator('[data-action="certificate"]').click();
+  await p.waitForSelector('#award-form button:enabled');
   assert.deepEqual(errors, []);
   console.log(
-    'Offline campaign, resume, level map and Free Build passed with ' + cached + ' cached files.',
+    'Offline campaign, resume, level map, Free Build, story and certificate passed with ' +
+      cached +
+      ' cached files.',
   );
 } finally {
   await close();

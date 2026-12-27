@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { launch } from './server.js';
+import { launch, mobile } from './server.js';
 import { key } from '../src/store.js';
 
 const { browser, url, close } = await launch();
@@ -7,7 +7,7 @@ const [width, height] = (process.env.SIZE || '390x844').split('x').map(Number);
 const p = await browser.newPage({
   viewport: { width, height },
   hasTouch: true,
-  isMobile: true,
+  isMobile: mobile,
   reducedMotion: 'reduce',
   acceptDownloads: true,
 });
@@ -129,7 +129,9 @@ try {
   await tap('players');
   await tap('switch', at(0));
   assert.deepEqual((await player()).wins, {});
-  console.log('Profiles, hints, resume, replay, drag-and-drop, gallery and picture download passed.');
+  console.log(
+    'Profiles, hints, resume, replay, drag-and-drop, gallery and picture download passed.',
+  );
 
   await tap('free');
   await visible('.board');

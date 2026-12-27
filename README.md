@@ -1,6 +1,6 @@
 # Little Carpenter
 
-[Play Little Carpenter](https://la-bells24.github.io/little-carpenter-simulator/) · [Choose a level](https://la-bells24.github.io/little-carpenter-simulator/#levels/0) · [Free Build](https://la-bells24.github.io/little-carpenter-simulator/#free)
+[Play Little Carpenter](https://la-bells24.github.io/little-carpenter-simulator/) · [Choose a level](https://la-bells24.github.io/little-carpenter-simulator/#levels/0) · [Free Build](https://la-bells24.github.io/little-carpenter-simulator/#free) · [Read the story](https://la-bells24.github.io/little-carpenter-simulator/#story)
 
 ![Chip the beaver with his birdhouse](assets/cover.jpg)
 
@@ -22,6 +22,8 @@ There are 321 steps in total. Get one star for finishing, one for avoiding mista
 
 **Try it** brings a finished toy to life. Spin a propeller, roll a marble down ramps or use the treehouse pulley to lift a basket of apples. Use the slider to set a clock to the minute or see which way each gear turns. Drag to look around a toy, use the arrows to turn it or save a picture of your favorite pose. Return to **My Builds** to play again.
 
+**Story** opens *Room for One More*. Sky wants to invite her friends for tea. How will a fox fit through a birdhouse door? Read the first page right away, then unlock another illustrated page for every ten different projects. You can build in any order, skip the story or come back later. Each player has a bookmark. Turn pages with the buttons or arrow keys and tap the speaker to listen.
+
 **My certificate** appears when you finish all 50 projects in any order. You can also open it by tapping the star count. The printable PNG shows your stars and five toys in your own paint colors. You can change the nickname on the certificate without changing the player profile. The game makes the picture on your device.
 
 **Free Build** lets you invent your own toys with eight kinds of blocks and ten finishes. Start from a clear board or choose a cottage, truck or castle with the **+** button. Tap the board to place a part. A wide piece spans three squares, centered where you tap. Tap a piece to build higher. Choose the eraser to remove a piece. Save up to 12 designs per player.
@@ -42,7 +44,7 @@ Run `npm start` with Python 3 installed and visit [the local game](http://127.0.
 
 1. Use Node 22 or newer. Run `npm test` to verify the models, cut lists, answers, progress rules and offline file list.
 2. Install browser test tools with `npm ci` and `npx playwright install chromium`. You can set `CHROMIUM_PATH` to an existing Chromium executable.
-3. Run `npm run test:browser`. The tests start their own temporary server under the GitHub Pages subpath. Set `URL` to a published URL ending in a slash to test it instead.
+3. Run `npm run test:browser` to play all 50 levels, try the toys, unlock the story, download the certificate and check offline play. The tests start their own temporary server under the GitHub Pages subpath. Set `URL` to a published URL ending in a slash to test it instead. For Firefox, run `npx playwright install firefox` followed by `ENGINE=firefox npm run test:browser`.
 4. For a phone playthrough, run `SIZE=390x844 TOUCH=1 node tests/play.js`. Set `FIRST` and `LAST` to test a range.
 5. After changing runtime files, run `npm run cache` and commit the updated `offline-files.js` with your changes.
 
@@ -50,4 +52,4 @@ Run `npm start` with Python 3 installed and visit [the local game](http://127.0.
 
 The [project plans](src/levels.js) and [3D models](src/models.js) share named parts. The [renderer](src/render.js) draws the wooden pieces, lighting, contact shadows and picking map on a canvas. It works without WebGL. The [motion code](src/motion.js) moves each part around its own hinge, axle or track. The [puzzles](src/puzzles.js) include a packing solver that can find a next move or spot a dead end with the player's current pieces.
 
-The scene art, title and icons were created for this project with the built-in image generator. See the [art sources and prompts](assets/art-sources.json). The models are made from code. [Fredoka](assets/fonts/fredoka-OFL.txt) and [Nunito](assets/fonts/nunito-OFL.txt) are bundled under the SIL Open Font License.
+The scene art, story illustrations, title and icons were created for this project with the built-in image generator. See the [art sources and prompts](assets/art-sources.json). The models are made from code. [Fredoka](assets/fonts/fredoka-OFL.txt) and [Nunito](assets/fonts/nunito-OFL.txt) are bundled under the SIL Open Font License.

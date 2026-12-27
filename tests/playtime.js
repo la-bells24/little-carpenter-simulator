@@ -1,7 +1,7 @@
 // Seed a completed collection in this isolated browser. play.js separately
 // earns every project and tries each one using the regular workshop UI.
 import assert from 'node:assert/strict';
-import { launch } from './server.js';
+import { launch, mobile } from './server.js';
 import { levels } from '../src/levels.js';
 import { fresh, key } from '../src/store.js';
 
@@ -9,7 +9,7 @@ const { browser, url, close } = await launch();
 const p = await browser.newPage({
   viewport: { width: 390, height: 844 },
   hasTouch: true,
-  isMobile: true,
+  isMobile: mobile,
   reducedMotion: 'no-preference',
 });
 const errors = [];

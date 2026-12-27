@@ -67,8 +67,8 @@ function home() {
     : id && Object.keys(player.wins).length
       ? 'Continue'
       : 'Play';
-  const nav = (name, label, src) =>
-    `<button class="menu-item" data-action="${name}">${art(src)}${label}</button>`;
+  const nav = (name, label, src, cls = '') =>
+    `<button class="menu-item ${cls}" data-action="${name}">${art(src)}${label}</button>`;
   const points = [
     [8, 24],
     [38, 43],
@@ -88,6 +88,7 @@ function home() {
     <div class="play-wrap">${action('play', icon('play') + label, 'green play ' + (label !== 'Play' ? 'long' : ''))}</div>
     <nav class="menu-links" aria-label="Workshop">
       ${nav('levels', 'Levels', 'levels')}${nav('shelf', 'My Builds', 'toolbox')}${nav('free', 'Free Build', 'blocks')}
+      ${nav('story', 'Story', 'book', unlockedPages(player) > Math.max(1, player.readTo) ? 'new-story' : '')}
     </nav>
     <div class="glints" aria-hidden="true">${points.map(([x, y], i) => `<i style="top:${y}%;left:${x}%;animation-delay:-${i * 0.67}s"></i>`).join('')}</div>`;
   if (!available) notice('Your browser isn’t saving progress.');
@@ -98,6 +99,7 @@ import { model } from './models.js';
 import { toy, paintThumbs, turntable, postcard, spinButtons } from './turntable.js';
 import { finishedToy } from './playtime.js';
 import { certificate } from './certificate.js';
+import { showStory, unlockedPages } from './story.js';
 
 let page = 0,
   currentBuild = 1,
@@ -242,6 +244,7 @@ function about() {
     <p><b>Play</b> starts with a birdhouse. Follow Chip’s tip at each step. Tap the light bulb for a hint.</p>
     <p><b>Levels</b> opens all 50 projects. Tap the name at the top to change groups.</p>
     <p><b>Stars</b> show your progress. Finish all 50 projects to earn a certificate.</p>
+    <p><b>Story</b> starts with a tiny door. Build ten different projects to turn the page.</p>
     <p><b>My Builds</b> holds finished projects. Tap <b>Try it</b> to play with a toy. Move the slider, turn it around or save its picture.</p>
     <p><b>Free Build</b> lets you invent your own toy. Pick a block, then tap the board.</p>
     <p class="safety">These are pretend tools. Always ask an adult to help with real tools.</p>
@@ -391,6 +394,9 @@ function route() {
   const [where, val] = location.hash.slice(1).split('/');
   const id = Number(val);
   switch (where) {
+    case 'story':
+      home();
+      return openBook();
     case 'levels':
       return showMap(Number.isInteger(id) && id >= 0 && id < 5 ? id : chapter(player.last));
     case 'level':
@@ -410,6 +416,17 @@ function route() {
   }
   home();
 }
+function openBook(index) {
+  screen?.pause?.();
+  const enableSound = () => {
+    if (!state.sound) {
+      state.sound = true;
+      updateSettings();
+      wakeSound();
+    }
+  };
+  showStory({ player, state, pop, save, index, enableSound });
+}
 window.addEventListener('hashchange', route);
 window.addEventListener('pagehide', hush);
 document.addEventListener('pointerdown', wakeSound, { passive: true });
@@ -424,6 +441,7 @@ panel.addEventListener('click', (e) => {
     panel.close();
 });
 panel.addEventListener('close', () => {
+  if (!panel.open && location.hash === '#story') history.replaceState(null, '', '#home');
   // Drop the full-size certificate canvas as soon as the preview closes.
   if (!panel.open) panel.replaceChildren();
 });
@@ -503,8 +521,11 @@ document.addEventListener('click', (e) => {
       return about();
     case 'progress':
       return showProgress();
+    case 'story':
+      return openBook(index === undefined ? undefined : +index);
     case 'certificate':
       if (!nextLevel(player)) {
+        hush();
         screen?.pause?.();
         return certificate(player, pop);
       }
