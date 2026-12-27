@@ -7,27 +7,17 @@ import { finish, nextLevel } from './store.js';
 import { spinButtons } from './turntable.js';
 import { finishedToy } from './playtime.js';
 import { pages } from './story.js';
+import { remember, mastered, practiceResult } from './practice.js';
 import { nail, fit, paint } from './assembly.js';
 import { sand, measure, angle, drill, joint, plan, brace } from './bench.js';
 
 const tasks = { nail, fit, paint, sand, measure, angle, drill, joint, plan, brace };
-const tools = {
-  nail: 'hammer',
-  fit: 'blocks',
-  paint: 'brush',
-  sand: 'sander',
-  measure: 'pencil',
-  angle: 'saw',
-  drill: 'drill',
-  joint: 'saw',
-  plan: 'pencil',
-  brace: 'hammer',
-};
-
-export function startWorkshop({ app, state, player, level, save, go, pop }) {
+export function startWorkshop({ app, state, player, level, save, go, pop, practice }) {
   const id = level.id,
     m = model(id);
-  let draft = player.drafts[id] || newDraft(level);
+  // Practice uses an isolated workspace, even when practicing the very same step.
+  const exercise = level.steps.findIndex((s) => s.type === practice);
+  let draft = practice ? newDraft(level, exercise) : player.drafts[id] || newDraft(level);
   if (!level.steps[draft.step]) draft = newDraft(level);
   // Recover a solved step after a reload. Changing a dial or laying a
   // brace alone does not count as pressing Cut, Join or Test frame.
@@ -41,7 +31,7 @@ export function startWorkshop({ app, state, player, level, save, go, pop }) {
   } catch {
     draft = newDraft(level);
   }
-  player.drafts[id] = draft;
+  if (!practice) player.drafts[id] = draft;
   let timer,
     alertTimer,
     stop = noop,
@@ -54,22 +44,30 @@ export function startWorkshop({ app, state, player, level, save, go, pop }) {
   let instruction = '',
     tip = '';
   const exit = () => go('levels/' + chapter(id));
+  function flagStep() {
+    draft.work.assisted = true;
+    remember(player, id, step.type);
+  }
+  function markSolved() {
+    if (!draft.work.assisted && !draft.guide) mastered(player, id, step.type);
+  }
   function heading() {
     return `<header class="job-head">
-      <div class="row">${button('home', 'Home')}${button('work-exit', 'Levels', 'levels', 'map-shortcut')}</div>
+      <div class="row">${button('home', 'Home')}${practice ? button('practice-tools', 'Choose a tool', 'back') : button('work-exit', 'Levels', 'levels', 'map-shortcut')}</div>
       <div class="job-label plaque">
-        <small>Level ${id}</small><h1>${level.name}</h1>
+        <small>${practice ? 'Practice' : 'Level ' + id}</small><h1>${level.name}</h1>
       </div>
-      <div class="row">${button('work-restart', 'Start level again', 'restart')}${soundButton(state.sound)}</div>
+      <div class="row">${button('work-restart', practice ? 'Practice again' : 'Start level again', 'restart')}${soundButton(state.sound)}</div>
     </header>`;
   }
   function guide() {
-    const n = draft.step;
+    const n = draft.step + 1,
+      count = level.steps.length;
     return `<footer class="guide paper">
       ${art('chip', 'chip-tip')}
       <div class="guide-text" aria-live="polite">
-        <div class="step-cap"><b>${n + 1} / ${level.steps.length} &nbsp; ${stepNames[step.type]}</b>
-        <div class="progress"><i style="width:${((n + 1) / level.steps.length) * 100}%"></i></div></div>
+        <div class="step-cap"><b>${practice ? 'Practice' : n + ' / ' + count} &nbsp; ${stepNames[step.type]}</b>
+        ${practice ? '' : `<div class="progress"><i style="width:${(n / count) * 100}%"></i></div>`}</div>
         <h2 id="instruction"></h2>
         <p id="tip"></p>
       </div>
@@ -106,6 +104,7 @@ export function startWorkshop({ app, state, player, level, save, go, pop }) {
   function feedback(text, bad = false) {
     clearTimeout(alertTimer);
     if (bad) {
+      flagStep();
       draft.misses = Math.min(9999, draft.misses + 1);
       fx('oops');
       save();
@@ -120,6 +119,7 @@ export function startWorkshop({ app, state, player, level, save, go, pop }) {
     if (locked) return;
     if (!ready(level, draft)) return save();
     locked = true;
+    markSolved();
     draft.work.confirmed = true;
     save();
     const box = $('.station');
@@ -129,6 +129,7 @@ export function startWorkshop({ app, state, player, level, save, go, pop }) {
     burst(innerWidth * 0.5, innerHeight * 0.46, 22);
     timer = setTimeout(
       () => {
+        if (practice) return recap();
         if (!advance(level, draft)) return;
         mount();
       },
@@ -173,8 +174,7 @@ export function startWorkshop({ app, state, player, level, save, go, pop }) {
       feedback,
       check,
       tool,
-      toolImg: art(tools[step.type], 'tool-img'),
-      done: complete,
+      done: practice ? check : complete,
       miss: (text) => feedback(text, true),
       hinted: () => draft.guide,
     };
@@ -189,6 +189,16 @@ export function startWorkshop({ app, state, player, level, save, go, pop }) {
     if (state.narrator && state.sound) speak();
     app.focus({ preventScroll: true });
   }
+  function recap() {
+    finished = true;
+    stop();
+    stop = noop;
+    clearTimeout(alertTimer);
+    hush();
+    fx('yay');
+    const note = practiceResult({ app, state, player, level, step, work: draft.work });
+    if (state.narrator) readAloud('Nice work! ' + note);
+  }
   function complete(color) {
     if (locked || !ready(level, draft)) return;
     locked = true;
@@ -197,6 +207,7 @@ export function startWorkshop({ app, state, player, level, save, go, pop }) {
     hush();
     clearTimeout(timer);
     clearTimeout(alertTimer);
+    markSolved();
     const firstWin = !player.wins[id];
     const stars = finish(player, id, draft, color);
     save();
@@ -275,20 +286,26 @@ export function startWorkshop({ app, state, player, level, save, go, pop }) {
       if (locked || finished) return;
       switch (act) {
         case 'work-restart':
+          if (practice) {
+            draft = newDraft(level, exercise);
+            return mount();
+          }
           return pop(
             'Start this level again?',
-            `<p>Only the work on this try will reset. Your saved builds and stars will stay.</p><div class="actions">${action('dismiss', 'Keep going', '')}${action('work-reset', 'Restart', 'coral')}</div>`,
+            `<p>Only the work on this try will reset. Your saved builds and stars will stay.</p><div class="actions">${action('dismiss', 'Keep going', '')}${action('work-reset', 'Restart', 'coral')}</div>
+             <button class="project-link" data-action="exercise" data-id="${id}" data-type="${step.type}">${art('hammer')}Practice just this step</button>`,
           );
         case 'work-reset':
           $('#panel').close();
           draft = newDraft(level);
-          player.drafts[id] = draft;
+          if (!practice) player.drafts[id] = draft;
           return mount();
         case 'work-read':
           return speak();
         case 'work-hint':
           draft.guide = !draft.guide;
           draft.usedHint = true;
+          flagStep();
           save();
           el.setAttribute('aria-pressed', String(draft.guide));
           job.guide?.();

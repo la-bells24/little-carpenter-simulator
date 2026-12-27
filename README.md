@@ -1,6 +1,6 @@
 # Little Carpenter
 
-[Play Little Carpenter](https://la-bells24.github.io/little-carpenter-simulator/) · [Choose a level](https://la-bells24.github.io/little-carpenter-simulator/#levels/0) · [Free Build](https://la-bells24.github.io/little-carpenter-simulator/#free) · [Read the story](https://la-bells24.github.io/little-carpenter-simulator/#story)
+[Play Little Carpenter](https://la-bells24.github.io/little-carpenter-simulator/) · [Choose a level](https://la-bells24.github.io/little-carpenter-simulator/#levels/0) · [Practice](https://la-bells24.github.io/little-carpenter-simulator/#practice) · [Free Build](https://la-bells24.github.io/little-carpenter-simulator/#free) · [Read the story](https://la-bells24.github.io/little-carpenter-simulator/#story)
 
 ![Chip the beaver with his birdhouse](assets/cover.jpg)
 
@@ -19,6 +19,8 @@ Help Chip make 50 wooden projects. Start with a birdhouse, take on a Ferris whee
 | 41–50 · Master | Budget for wood lost to the saw and solve multi-step plans. | [Grand treehouse](https://la-bells24.github.io/little-carpenter-simulator/#level/50) |
 
 There are 321 steps in total. Get one star for finishing, one for avoiding mistakes and one for working without a hint. Try again as often as you like. Your best score stays. There are no timers or purchases.
+
+**Practice** on the level map lets you try any of the 321 steps on its own. Pick a group and a tool. Chip suggests a step where you used a hint or needed another try. Solve it on your own to clear the suggestion. Tap **Another** for the same skill on a different toy. This leaves your stars, projects and shelf alone. You can also tap the restart arrow in a project and choose **Practice just this step**.
 
 **Try it** brings a finished toy to life. Spin a propeller, roll a marble down ramps or use the treehouse pulley to lift a basket of apples. Use the slider to set a clock to the minute or see which way each gear turns. Drag to look around a toy, use the arrows to turn it or save a picture of your favorite pose. Return to **My Builds** to play again.
 
@@ -45,7 +47,7 @@ Run `npm start` with Python 3 installed and visit [the local game](http://127.0.
 1. Use Node 22 or newer. Run `npm test` to verify the models, cut lists, answers, progress rules and offline file list.
 2. Install browser test tools with `npm ci` and `npx playwright install chromium`. You can set `CHROMIUM_PATH` to an existing Chromium executable.
 3. Run `npm run test:browser` to play all 50 levels, try the toys, unlock the story, download the certificate and check offline play. The tests start their own temporary server under the GitHub Pages subpath. Set `URL` to a published URL ending in a slash to test it instead. For Firefox, run `npx playwright install firefox` followed by `ENGINE=firefox npm run test:browser`.
-4. For a phone playthrough, run `SIZE=390x844 TOUCH=1 node tests/play.js`. Set `FIRST` and `LAST` to test a range.
+4. For a phone playthrough, run `SIZE=390x844 TOUCH=1 node tests/play.js`. Set `FIRST` and `LAST` to test a range. Run `ALL_PRACTICE=1 node tests/practice.js` to try all 321 practice exercises.
 5. After changing runtime files, run `npm run cache` and commit the updated `offline-files.js` with your changes.
 
 ## Inside the workshop

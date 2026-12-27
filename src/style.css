@@ -931,6 +931,7 @@ input:not([type]) {
   gap: 0.03em;
 }
 .map-heading small {
+  white-space: nowrap;
   color: #9b571c;
   letter-spacing: 0.02em;
   font-size: 0.47em;
@@ -4001,5 +4002,260 @@ input:not([type]) {
   }
   .story-foot .btn {
     padding-inline: 0.83em;
+  }
+}
+
+/* One step at a time, using the same tools as the main workshop. */
+.map-actions,
+.practice-rank,
+.practice-done,
+.tool-pick,
+.project-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.map-actions {
+  align-items: stretch;
+  gap: 0.75em;
+  max-width: calc(100% - var(--left) - var(--right));
+}
+.map-actions .btn {
+  min-width: 7.75em;
+  padding-inline: 0.85em;
+  white-space: nowrap;
+}
+.map-actions img,
+.project-link img {
+  height: 1.45em;
+  width: 1.45em;
+  object-fit: contain;
+}
+.practice-panel {
+  width: min(28em, 94vw);
+  padding: 1em 1.2em 1.25em;
+}
+.practice-panel .panel-head {
+  margin-bottom: 0.55em;
+}
+.practice-intro {
+  font-size: 0.91em;
+  line-height: 1.24;
+}
+.practice-rank {
+  gap: 1em;
+  margin: 0.6em auto 0.9em;
+}
+.practice-rank .disc {
+  --unit: clamp(36px, 5.7dvh, 55px);
+}
+.practice-rank h3 {
+  min-width: 5.7em;
+  font-size: 1.35em;
+  color: var(--teal);
+}
+.revisit {
+  padding: 0.36em 0.7em;
+  margin-top: 0.66em;
+  border-color: #eda246;
+  background: linear-gradient(#fff9db, #ffec97);
+}
+.revisit img {
+  width: 2.6em;
+  height: 2.6em;
+}
+.revisit b {
+  font-size: 0.95em;
+}
+.revisit > span {
+  gap: 0.18em;
+}
+.tool-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5em 0.64em;
+}
+.tool-pick {
+  justify-content: flex-start;
+  gap: 0.6em;
+  background: linear-gradient(#fff, #fff5d5);
+  border: 2px solid #dfaa67;
+  border-radius: 0.9em;
+  box-shadow: 0 3px #daa75a;
+  padding: 0.36em 0.7em;
+  min-height: 3.1em;
+}
+.tool-pick :is(img, canvas) {
+  width: 2.25em;
+  height: 2.25em;
+  object-fit: contain;
+}
+.tool-pick span {
+  font-weight: 650;
+  font-size: 0.99em;
+  white-space: nowrap;
+}
+.project-link {
+  margin: 1.18em auto 0;
+  min-height: 2.4em;
+  gap: 0.47em;
+  color: var(--teal);
+}
+.project-link .ico {
+  width: 0.91em;
+  height: 0.91em;
+}
+.practice-done {
+  position: absolute;
+  inset: calc(var(--top) + var(--unit) + 0.65em) var(--right) calc(var(--bottom) + 0.75em)
+    var(--left);
+  text-align: center;
+  pointer-events: auto;
+}
+.practice-done .paper {
+  padding: 1.2em 1.5em 0.8em;
+  display: grid;
+  justify-items: center;
+  align-items: center;
+  gap: 0.58em;
+  max-width: min(23.5em, 100%);
+  max-height: 100%;
+  overflow: auto;
+}
+.practice-toy canvas {
+  display: block;
+  width: min(16em, 60vw, 29dvh);
+  aspect-ratio: 1;
+}
+.practice-copy small {
+  color: var(--teal);
+  font-size: 0.92em;
+}
+.practice-copy h1 {
+  margin: 0.1em 0 0.33em;
+  color: var(--ink);
+  font-size: 2.12em;
+}
+.practice-copy .actions {
+  margin-top: 1em;
+}
+.practice-copy .btn {
+  font-size: 1.08em;
+}
+.practice-copy .project-link {
+  margin-top: 0.84em;
+}
+@media (max-width: 470px), (max-height: 630px) {
+  .practice-panel {
+    font-size: clamp(14px, 4.25vw, 18px);
+    padding: 0.87em;
+  }
+  .practice-rank {
+    margin: 0.45em auto 0.75em;
+  }
+  .tool-grid {
+    gap: 0.61em 0.55em;
+  }
+  .tool-pick {
+    min-height: 2.85em;
+    gap: 0.39em;
+    padding: 0.3em 0.45em;
+  }
+  .tool-pick :is(img, canvas) {
+    width: 2em;
+    height: 2em;
+  }
+  .practice-done .paper {
+    padding: 0.9em 1em 0.66em;
+  }
+  .practice-copy h1 {
+    font-size: 1.8em;
+  }
+}
+@media (max-width: 360px) {
+  .map-actions .btn {
+    font-size: min(5vw, 3.1dvh);
+    min-width: 7.6em;
+    padding-inline: 0.73em;
+  }
+  .practice-copy p {
+    font-size: 0.9em;
+  }
+  .practice-copy .btn {
+    font-size: 1em;
+  }
+}
+@media (min-aspect-ratio: 11/10) {
+  .practice-done .paper {
+    grid-template-columns: auto 1fr;
+    gap: 1.2em;
+    max-width: min(40em, 92vw);
+  }
+  .practice-toy canvas {
+    width: min(34vw, 38dvh);
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .practice-panel[open] {
+    display: grid;
+    grid-template-columns: 0.85fr 1.4fr;
+    column-gap: 1.12em;
+    align-items: center;
+    grid-template-rows: auto auto 1fr auto;
+    width: min(48em, 94vw);
+    font-size: clamp(13px, 3.86dvh, 19px);
+    padding: 0.82em 1em 1.1em;
+  }
+  .practice-panel .panel-head {
+    margin-bottom: 0.2em;
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .practice-panel .panel-head .disc {
+    --unit: clamp(30px, 8dvh, 42px);
+  }
+  .practice-intro {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .revisit {
+    grid-column: 1;
+    grid-row: 3;
+    padding: 0.29em 0.46em;
+  }
+  .revisit b {
+    font-size: 0.9em;
+  }
+  .practice-rank {
+    grid-column: 1;
+    grid-row: 4;
+    gap: 0.56em;
+    margin: 0.7em auto 0.3em;
+  }
+  .practice-rank h3 {
+    font-size: 1.18em;
+  }
+  .practice-rank .disc {
+    --unit: clamp(32px, 8dvh, 48px);
+  }
+  .tool-grid {
+    grid-column: 2;
+    grid-row: 1/-1;
+  }
+  .practice-done {
+    font-size: clamp(13px, 4.1dvh, 19px);
+  }
+  .practice-done .paper {
+    gap: 1em;
+    padding: 0.84em 1.15em 0.5em;
+  }
+  .practice-copy h1 {
+    font-size: 1.6em;
+  }
+  .practice-copy .actions {
+    margin-top: 0.7em;
+  }
+  .practice-copy .project-link {
+    margin-top: 0.76em;
   }
 }

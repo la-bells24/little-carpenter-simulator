@@ -44,6 +44,16 @@ try {
     await p.evaluate(() => [...document.images].every((img) => img.naturalWidth > 0)),
     true,
   );
+  await p.locator('[data-action="practice-tools"]').click();
+  await p.locator('.tool-pick[data-type="paint"]').click();
+  await p.waitForSelector('.job-paint');
+  await p.locator('.swatch').first().click();
+  await p.locator('[data-action="work-finish"]').click();
+  await p.waitForSelector('.practice-done');
+  assert.deepEqual(
+    await p.evaluate((k) => Object.keys(JSON.parse(localStorage.getItem(k)).players[0].wins), key),
+    ['1'],
+  );
   await p.goto(url + '#free');
   await p.reload();
   await p.waitForSelector('.board');
@@ -64,7 +74,7 @@ try {
   await p.waitForSelector('#award-form button:enabled');
   assert.deepEqual(errors, []);
   console.log(
-    'Offline campaign, resume, level map, Free Build, story and certificate passed with ' +
+    'Offline campaign, resume, level map, Practice, Free Build, story and certificate passed with ' +
       cached +
       ' cached files.',
   );

@@ -94,7 +94,8 @@ function home() {
   if (!available) notice('Your browser isn’t saving progress.');
 }
 
-import { levels, level, ranks, chapter } from './levels.js';
+import { levels, level, ranks, chapter, taskFor } from './levels.js';
+import { practiceMenu } from './practice.js';
 import { model } from './models.js';
 import { toy, paintThumbs, turntable, postcard, spinButtons } from './turntable.js';
 import { finishedToy } from './playtime.js';
@@ -102,6 +103,7 @@ import { certificate } from './certificate.js';
 import { showStory, unlockedPages } from './story.js';
 
 let page = 0,
+  practiceRank = 0,
   currentBuild = 1,
   currentSpin = null,
   mode = 'guided',
@@ -153,7 +155,10 @@ function showMap(index) {
    </div>
    <footer class="map-footer">
      <div class="map-indicator">${ranks.map(([name], i) => `<button data-action="rank" data-index="${i}" aria-label="${name}" aria-current="${index === i}"><i></i></button>`).join('')}</div>
-     ${action('open-level', icon('play') + (player.drafts[next.id] ? 'Resume' : complete === 10 ? 'Replay' : 'Build') + ' ' + next.id, 'green', `data-id="${next.id}"`)}
+     <div class="map-actions">
+       ${action('practice-tools', art('hammer') + 'Practice', '', `data-index="${page}"`)}
+       ${action('open-level', icon('play') + (player.drafts[next.id] ? 'Resume' : complete === 10 ? 'Replay' : 'Build') + ' ' + next.id, 'green', `data-id="${next.id}"`)}
+     </div>
    </footer>`;
   $('.map-heading button:first-child').disabled = page === 0;
   $('.map-heading button:last-child').disabled = page === 4;
@@ -244,6 +249,7 @@ function about() {
     <p><b>Play</b> starts with a birdhouse. Follow Chip’s tip at each step. Tap the light bulb for a hint.</p>
     <p><b>Levels</b> opens all 50 projects. Tap the name at the top to change groups.</p>
     <p><b>Stars</b> show your progress. Finish all 50 projects to earn a certificate.</p>
+    <p><b>Practice</b> on the map lets you try one step. Chip remembers steps where you needed a hint or another try.</p>
     <p><b>Story</b> starts with a tiny door. Build ten different projects to turn the page.</p>
     <p><b>My Builds</b> holds finished projects. Tap <b>Try it</b> to play with a toy. Move the slider, turn it around or save its picture.</p>
     <p><b>Free Build</b> lets you invent your own toy. Pick a block, then tap the board.</p>
@@ -370,12 +376,19 @@ function showcase(id, custom = false) {
   };
 }
 let screen = null;
-function runWorkshop(id) {
-  clear('level', 'workshop');
-  player.last = id;
+function showPractice(rank) {
+  if (!ranks[rank]) return;
+  practiceRank = rank;
+  hush();
+  practiceMenu(player, rank, pop);
+}
+function runWorkshop(id, practice) {
+  clear(practice ? 'practice' : 'level', 'workshop');
+  if (!practice) player.last = id;
+  else practiceRank = chapter(id);
   currentBuild = id;
   mode = 'guided';
-  screen = startWorkshop({ app, state, player, level: level(id), save, go, pop });
+  screen = startWorkshop({ app, state, player, level: level(id), save, go, pop, practice });
   cleanup = () => {
     screen?.destroy();
     screen = null;
@@ -391,9 +404,14 @@ function runStudio() {
 }
 
 function route() {
-  const [where, val] = location.hash.slice(1).split('/');
+  const [where, val, type] = location.hash.slice(1).split('/');
   const id = Number(val);
   switch (where) {
+    case 'practice':
+      if (taskFor(id, type)) return runWorkshop(id, type);
+      if (location.hash !== '#practice') history.replaceState(null, '', '#practice');
+      showMap(chapter(player.last));
+      return showPractice(page);
     case 'story':
       home();
       return openBook();
@@ -442,6 +460,8 @@ panel.addEventListener('click', (e) => {
 });
 panel.addEventListener('close', () => {
   if (!panel.open && location.hash === '#story') history.replaceState(null, '', '#home');
+  if (!panel.open && location.hash === '#practice')
+    history.replaceState(null, '', '#levels/' + page);
   // Drop the full-size certificate canvas as soon as the preview closes.
   if (!panel.open) panel.replaceChildren();
 });
@@ -469,6 +489,19 @@ document.addEventListener('click', (e) => {
       );
     case 'open-level':
       return go('level/' + id);
+    case 'practice-tools':
+      return showPractice(index === undefined ? practiceRank : +index);
+    case 'practice-prev':
+    case 'practice-next': {
+      showPractice(practiceRank + (act === 'practice-next' ? 1 : -1));
+      const active =
+        $('[data-action="' + act + '"]:enabled', panel) ||
+        $('.practice-rank button:enabled', panel);
+      active?.focus({ preventScroll: true });
+      return;
+    }
+    case 'exercise':
+      return go('practice/' + id + '/' + el.dataset.type);
     case 'levels':
       return go('levels/' + chapter(player.last));
     case 'ranks':

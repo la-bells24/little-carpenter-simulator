@@ -26,7 +26,7 @@ function countChange(key, label) {
   return `<div class="stepper" aria-label="${label}">${button('work-' + key + '-minus', 'Decrease ' + label, 'minus')}<output id="value-${key}"></output>${button('work-' + key + '-plus', 'Increase ' + label, 'plus')}</div>`;
 }
 
-export function sand({ step, w, stage, hinted, check, message, toolImg }) {
+export function sand({ step, w, stage, hinted, check, message }) {
   stage.innerHTML =
     label('Follow the grain', 'Rub along the scratches or tap each rough patch.') +
     wood(
@@ -39,7 +39,7 @@ export function sand({ step, w, stage, hinted, check, message, toolImg }) {
       <path d="M20 23l58-7m-51 16 43-5" stroke="#ffdea3" stroke-width="2"/></svg></button>`,
         )
         .join('')}</div>
-      <div class="sanding-tool">${toolImg}</div>`,
+      <div class="sanding-tool">${art('sander', 'tool-img')}</div>`,
     );
   const cells = $$('.scuffs button', stage),
     tool = $('.sanding-tool'),

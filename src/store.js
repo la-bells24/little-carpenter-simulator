@@ -1,4 +1,5 @@
 import { safePiece } from './blocks.js';
+import { taskFor } from './levels.js';
 export const key = 'little-carpenter.v1';
 export const faces = ['chip', 'sky', 'fern', 'clover'];
 export const playerColors = ['#ffdb76', '#a0edfd', '#c2f58c', '#f6cee9'];
@@ -9,6 +10,7 @@ export const makePlayer = (name = 'Builder', face = 0) => ({
   drafts: {},
   last: 1,
   readTo: 0,
+  review: [],
   designs: [],
   desk: null,
 });
@@ -40,6 +42,13 @@ export function recover(data) {
     }
     if (inRange(item.readTo, 1, 1 + Math.floor(Object.keys(p.wins).length / 10)))
       p.readTo = item.readTo;
+    if (Array.isArray(item.review)) {
+      for (const entry of item.review) {
+        if (!entry || !inRange(entry.id, 1, 50) || !taskFor(entry.id, entry.type)) continue;
+        if (!p.review.some((r) => r.type === entry.type))
+          p.review.push({ id: entry.id, type: entry.type });
+      }
+    }
     for (const [id, d] of Object.entries(item.drafts || {})) {
       if (
         validId(id) &&

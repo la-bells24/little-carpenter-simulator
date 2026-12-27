@@ -59,8 +59,8 @@ export function initial(step) {
       throw Error('Unknown step');
   }
 }
-export function newDraft(l) {
-  return { step: 0, work: initial(l.steps[0]), misses: 0, usedHint: false, guide: false };
+export function newDraft(l, step = 0) {
+  return { step, work: initial(l.steps[step]), misses: 0, usedHint: false, guide: false };
 }
 export function boardMark(step) {
   return step.type === 'measure' ? step.start + step.length : step.degrees;

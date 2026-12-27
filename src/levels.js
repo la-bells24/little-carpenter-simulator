@@ -33,7 +33,12 @@ const measure = (length, part, start = 0, question = '', reason = '') => ({
   reason,
   max: [10, 12, 16, 20, 24, 30, 36].find((n) => n >= start + length + 2),
 });
-const angle = (degrees, question = '', reason = '') => ({ type: 'angle', degrees, question, reason });
+const angle = (degrees, question = '', reason = '') => ({
+  type: 'angle',
+  degrees,
+  question,
+  reason,
+});
 const drill = (cols, rows, holes, mirror = false) => ({
   type: 'drill',
   cols,
@@ -249,7 +254,13 @@ build(
   'Build a tiny forest library.',
   'The back panel helps stop a bookcase from leaning sideways.',
   1,
-  measure(12, 'shelf', 2, 'The case is 16 cm wide. Both sides are 2 cm thick.', '16 − 2 − 2 = 12 cm.'),
+  measure(
+    12,
+    'shelf',
+    2,
+    'The case is 16 cm wide. Both sides are 2 cm thick.',
+    '16 − 2 − 2 = 12 cm.',
+  ),
   joint(5, 3, 10),
   drill(5, 4, 'A1 A5 C1 C5'),
   fit('Sides', 'Shelves', 'Crown'),
@@ -667,7 +678,11 @@ build(
     'A 64 cm plank needs 3 cuts of 1 cm. Keep 3 cm and make four equal beams.',
     '(64 − 3 − 3) ÷ 4 = 14.5 cm.',
   ),
-  angle(45, 'A right angle sits at the peak. Find one equal base angle.', '(180° − 90°) ÷ 2 = 45°.'),
+  angle(
+    45,
+    'A right angle sits at the peak. Find one equal base angle.',
+    '(180° − 90°) ÷ 2 = 45°.',
+  ),
   joint(3, 9, 14),
   drill(9, 5, 'A1 A3 B4 C2 C5 D4 E1 E3', true),
   brace(5, 'down'),
@@ -678,3 +693,4 @@ build(
 
 export { levels };
 export const level = (id) => levels[id - 1];
+export const taskFor = (id, type) => level(id)?.steps.find((s) => s.type === type);
