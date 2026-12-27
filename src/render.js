@@ -1,0 +1,213 @@
+// A small orthographic renderer. It also works on shared tablets with WebGL
+// disabled. Only a change to the model or view repaints the canvas.
+import {shape,point,turn,normalize} from './geometry.js';
+
+export const finishes=[
+  ['Cherry red','#e44630'],['Lagoon','#0eb2ab'],['Sunflower','#ffb91d'],
+  ['Sky blue','#2987e1'],['Berry','#dd4e88'],['Grape','#9656da'],
+  ['Leaf','#80bc31'],['Tangerine','#fc7a20'],['Maple','#e8a255'],['Cream','#fff2c8']
+];
+const paints={
+  pine:'#f4be74',oak:'#bf7438',ash:'#ffe0a0',walnut:'#874322',dark:'#49281c',
+  birch:'#ffe6ac',cream:'#fff3d1',ink:'#303840',brass:'#ffbf3e',steel:'#a8bdc7',
+  rust:'#a6402a',red:'#df4737',sky:'#87dbf5',navy:'#254e69',blue:'#338ed2',
+  yellow:'#ffbb21',green:'#75ab35',lime:'#afd63e',teal:'#10ada4',pink:'#f16e88',
+  black:'#241819',ghost:'#b1fbff',glass:'#6ec6e1',chalk:'#fff8de',base:'#5c9d95',
+};
+function rgb(hex){
+  const n=parseInt(hex.slice(1),16);
+  return [(n>>16)&255,(n>>8)&255,n&255];
+}
+function material(m,color){
+  if(m==='paint')return finishes[color][1];
+  if(m==='accent')return color===2||color===7?paints.teal:paints.yellow;
+  return paints[m]||m;
+}
+const light=normalize(-.64,1,.67);
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+function axes(yaw,pitch) {
+  const c=Math.cos(yaw),s=Math.sin(yaw),u=Math.sin(pitch),v=Math.cos(pitch);
+  return [[c,0,-s],[s*u,-v,c*u],[s*v,u,c*v]];
+}
+const sun=axes(Math.atan2(light[0],light[2]),Math.asin(light[1]));
+export const defaultView={yaw:.48,pitch:.3};
+
+const cache=new WeakMap();
+function world(part){
+  if(cache.has(part))return cache.get(part);
+  const mesh=shape(part);
+  const [w,h,d]=part.size;
+  const long=w>=h&&w>=d?0:h>=d?1:2;
+  const s1=(long+1)%3,s2=(long+2)%3;
+  const vertices=mesh.pts.map((v,i)=>{
+    const p=point(part,v);
+    const n=turn(mesh.normals[i],part.rot);
+    const diffuse=.72+.12*n[1]+.34*Math.max(dot(light,n),0)+.04*n[2];
+    return {p,n,diffuse,u:v[long],v:v[s1]+v[s2]*.79};
+  });
+  // Culling is based on the outward averaged normals, independent of winding.
+  const {triangles:t}=mesh;
+  const faces=[];
+  for(let i=0;i<t.length;i+=3){
+    const a=vertices[t[i]],b=vertices[t[i+1]],c=vertices[t[i+2]];
+    const normal=a.n.map((v,j)=>v+b.n[j]+c.n[j]);
+    const ab=b.p.map((v,j)=>v-a.p[j]), ac=c.p.map((v,j)=>v-a.p[j]);
+    const real=normalize(ab[1]*ac[2]-ab[2]*ac[1],ab[2]*ac[0]-ab[0]*ac[2],ab[0]*ac[1]-ab[1]*ac[0]);
+    faces.push([t[i],t[i+1],t[i+2],dot(real,normal)<0?real.map(v=>-v):real]);
+  }
+  const res={part,vertices,faces};
+  cache.set(part,res);
+  return res;
+}
+
+export function camera(parts,width,height,options={}) {
+  const {yaw=defaultView.yaw,pitch=defaultView.pitch,fill=.87}=options;
+  const [r,u,f]=axes(yaw,pitch);
+  let l=Infinity,b=Infinity,t=-Infinity,k=-Infinity;
+  for(const part of parts)for(const {p} of world(part).vertices) {
+    const x=dot(p,r),y=dot(p,u);
+    if(x<l)l=x;if(x>k)k=x;if(y<b)b=y;if(y>t)t=y;
+  }
+  if(!parts.length){l=b=-1;k=t=1;}
+  const center=options.center;
+  const scale=options.scale||Math.min(width/(k-l||1),height/(t-b||1))*fill;
+  const ox=width*.5-scale*(center?dot(center,r):(l+k)*.5);
+  const oy=height*(options.cy??.5)-scale*(center?dot(center,u):(b+t)*.5);
+  const project=p=>[dot(p,r)*scale+ox,dot(p,u)*scale+oy,dot(p,f)*scale];
+  return {r,u,f,scale,ox,oy,project,width,height,aspect:(k-l)/(t-b||1)};
+}
+
+function shadowView(models,n) {
+  let l=Infinity,b=Infinity,t=-Infinity,k=-Infinity;
+  for(const m of models)for(const {p} of m.vertices){
+    const x=dot(p,sun[0]),y=dot(p,sun[1]);
+    if(x<l)l=x;if(x>k)k=x;if(y<b)b=y;if(y>t)t=y;
+  }
+  const scale=(n-6)/Math.max(k-l,t-b,.01);
+  return {f:sun[2],width:n,height:n,scale,project(p){
+    return [3+(dot(p,sun[0])-l)*scale,3+(dot(p,sun[1])-b)*scale,dot(p,sun[2])*scale];
+  }};
+}
+
+// Rasterize at pixel centers. Interpolate depth, wood grain and lighting with
+// the same barycentric coordinates. The shadow pass only needs depth.
+function raster(models,cam,depth,rgba,options,shadow){
+  const {width:W,height:H,f}=cam;
+  const sh=!!shadow;
+  const spec=normalize(f[0]+light[0],f[1]+light[1],f[2]+light[2]);
+  for(let index=0;index<models.length;index++){
+    const m=models[index],part=m.part;
+    const ghost=part.section && options.ghost===part.section;
+    const mat=ghost?'ghost':part.mat;
+    const steel=mat==='steel'||mat==='brass';
+    const base=rgb(material(mat,options.color??0));
+    const grain=!(steel||ghost||mat==='glass'||mat==='black'||mat==='base');
+    const seed=(index*65.237)%83;
+    const vertices=m.vertices.map(({p,n,diffuse,u,v})=>{
+      const [x,y,z]=cam.project(p);
+      if(!rgba)return {x,y,z};
+      const gloss=Math.max(0,dot(n,spec));
+      const h=gloss**(steel?28:14)*(steel?104:36)+Math.max(0,n[1])**6*6;
+      const [sx,sy,sz]=sh?shadow.cam.project(p):[0,0,0];
+      return {x,y,z,sx,sy,sz,u,v,diffuse,h};
+    });
+    for(const [i,j,k,normal] of m.faces){
+      if(dot(normal,f)<=.00001)continue;
+      const a=vertices[i],b=vertices[j],c=vertices[k];
+      const dx=b.x-a.x,dy=b.y-a.y,ex=c.x-a.x,ey=c.y-a.y;
+      const det=dx*ey-ex*dy;
+      if(Math.abs(det)<.00001)continue;
+      const x0=Math.max(0,Math.floor(Math.min(a.x,b.x,c.x)));
+      const x1=Math.min(W-1,Math.ceil(Math.max(a.x,b.x,c.x)));
+      const y0=Math.max(0,Math.floor(Math.min(a.y,b.y,c.y)));
+      const y1=Math.min(H-1,Math.ceil(Math.max(a.y,b.y,c.y)));
+      const fx=ey/det, fy=-ex/det, gx=-dy/det, gy=dx/det;
+      const bias=sh? Math.min(6,.65+1.05/Math.max(.01,Math.abs(dot(normal,light)))):0;
+      for(let y=y0;y<=y1;y++){
+        let v=(x0+.5-a.x)*fx+(y+.5-a.y)*fy;
+        let w=(x0+.5-a.x)*gx+(y+.5-a.y)*gy;
+        for(let x=x0;x<=x1;x++,v+=fx,w+=gx){
+          if(v<-.00001||w<-.00001||w+v>1.00001)continue;
+          const u=1-v-w, z=a.z*u+b.z*v+c.z*w,p=y*W+x;
+          if(depth[p]>=z)continue;
+          depth[p]=z;
+          if(!rgba)continue;
+          let diff=a.diffuse*u+b.diffuse*v+c.diffuse*w;
+          let sheen=a.h*u+b.h*v+c.h*w;
+          if(sh){
+            const sx=a.sx*u+b.sx*v+c.sx*w-.5, sy=a.sy*u+b.sy*v+c.sy*w-.5;
+            const tz=a.sz*u+b.sz*v+c.sz*w+bias;
+            const tx=sx|0,ty=sy|0,px=sx-tx,py=sy-ty;
+            const p0=ty*shadow.n+tx,m0=shadow.map,n=shadow.n;
+            const occlusion=((m0[p0]>tz?1-px:0)+(m0[p0+1]>tz?px:0))*(1-py)
+              +((m0[p0+n]>tz?1-px:0)+(m0[p0+n+1]>tz?px:0))*py;
+            diff*=1-.21*occlusion;sheen*=1-occlusion*.8;
+          }
+          if(grain){
+            const s=a.u*u+b.u*v+c.u*w+seed,t=a.v*u+b.v*v+c.v*w+seed;
+            const phase=t*26+1.2*Math.sin(s*1.9+t*4.3)+1.1*Math.sin(t*7+s*.8);
+            const line=Math.sin(phase)+.55*Math.sin(phase*2.3+s*.4)+.6*Math.sin(phase*.36);
+            diff+=line*(mat==='paint'||mat==='teal'?.026:.041);
+          }
+          const id=p*4;
+          rgba[id]=base[0]*diff+sheen+3;
+          rgba[id+1]=base[1]*diff+sheen;
+          rgba[id+2]=base[2]*diff+sheen+3;
+          rgba[id+3]=ghost?160:255;
+          if(options.hit) options.hit[p]=index+1;
+        }
+      }
+    }
+  }
+}
+
+// Short-range contact shadows separate adjoining boards, even in shade.
+function contact(cam,depth,rgba){
+  const {width:W,height:H}=cam;
+  const radius=Math.max(2,Math.min(15,Math.round(Math.min(W,H)*.019)));
+  const near=Math.max(1,radius>>2);
+  const offsets=[1,-1,W,-W,near,near*W,-near,-near*W,
+    radius,-radius,radius*W,-radius*W,radius*(1+W),radius*(1-W),radius*(W-1),-radius*(1+W)];
+  for(let p=0;p<depth.length;p++){
+    const z=depth[p];
+    if(z===-Infinity)continue;
+    let occ=0;
+    for(let i=0;i<16;i++){
+      const dz=depth[p+offsets[i]]-z,r=i<4?1:i<8?near:radius;
+      if(dz>r*.8 && dz<radius*5)occ+=(1-r*.8/dz)*(1-dz/(radius*5));
+    }
+    if(occ>0){
+      const k=1-Math.min(.32,occ*.051);
+      rgba[p*4]*=k;rgba[p*4+1]*=k;rgba[p*4+2]*=k;
+    }
+  }
+}
+export function render(parts,width,height,options={}) {
+  const cam=camera(options.frame||parts,width,height,options);
+  const pixels=new Uint8ClampedArray(width*height*4);
+  const depth=new Float32Array(width*height).fill(-Infinity);
+  const models=parts.map(world);
+  let shadow=null;
+  if(!options.fast&&parts.length){
+    const n=Math.max(160,Math.min(640,Math.round(Math.max(width,height)*.85)));
+    shadow={cam:shadowView(models,n),map:new Float32Array(n*n).fill(-Infinity),n};
+    raster(models,shadow.cam,shadow.map,null,options);
+  }
+  raster(models,cam,depth,pixels,options,shadow);
+  if(!options.fast)contact(cam,depth,pixels);
+  return {pixels,cam};
+}
+
+export function draw(canvas,parts,options={}) {
+  const rect=canvas.getBoundingClientRect();
+  const ratio=Math.min(options.fast?1:Math.max(1.4,Math.min(2.5,window.devicePixelRatio*1.6)),
+    (options.max||(options.fast?420:1060))/Math.max(rect.width,rect.height,1));
+  const w=Math.max(1,Math.round(rect.width*ratio)),h=Math.max(1,Math.round(rect.height*ratio));
+  if(canvas.width!==w)canvas.width=w;
+  if(canvas.height!==h)canvas.height=h;
+  if(options.pick)options.hit=new Uint16Array(w*h);
+  const {pixels,cam}=render(parts,w,h,options);
+  canvas.getContext('2d').putImageData(new ImageData(pixels,w,h),0,0);
+  return {...cam,pick:(x,y)=>options.hit?.[Math.floor(y*h)*w+Math.floor(x*w)]-1,
+    percent(p){const [x,y]=cam.project(p);return [100*x/w,100*y/h];}};
+}
