@@ -82,10 +82,21 @@ export function fx(name = 'click') {
 export function hush() {
   window.speechSynthesis?.cancel();
 }
+// Some voices read "cm" as two letters and skip the math symbols.
+export function spoken(text) {
+  return text
+    .replace(/([\d.]+) cm\b/g, (_, n) => n + (n === '1' ? ' centimeter' : ' centimeters'))
+    .replaceAll('°', ' degrees')
+    .replaceAll('÷', 'divided by')
+    .replaceAll('×', 'times')
+    .replaceAll('−', 'minus')
+    .replaceAll('+', 'plus')
+    .replaceAll('=', 'equals');
+}
 export function readAloud(text) {
-  if (!enabled || !window.speechSynthesis) return false;
+  if (!enabled || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return false;
   hush();
-  const speech = new SpeechSynthesisUtterance(text);
+  const speech = new SpeechSynthesisUtterance(spoken(text));
   speech.lang = 'en-US';
   speech.rate = 0.9;
   const voice = speechSynthesis.getVoices().find((v) => v.lang.startsWith('en') && v.localService);

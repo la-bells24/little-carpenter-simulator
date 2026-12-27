@@ -1,4 +1,4 @@
-import { clamp, $, $$, button, icon } from './ui.js';
+import { clamp, $$, button, icon, savePicture } from './ui.js';
 import { draw, finishes } from './render.js';
 import { model } from './models.js';
 import { levels } from './levels.js';
@@ -21,28 +21,44 @@ export function spinButtons() {
     button('turn-right', 'Turn right', 'right', 'turn turn-right')
   );
 }
-export function paintThumbs(root, player) {
+export function paintThumbs(root, player, designParts) {
   let stop = false;
+  const sizes = new WeakMap();
+  const resize = new ResizeObserver((items) => {
+    for (const { target: canvas } of items) {
+      if (stop || !canvas.isConnected) continue;
+      const key = canvas.clientWidth + 'x' + canvas.clientHeight;
+      if (sizes.get(canvas) === key) continue;
+      sizes.set(canvas, key);
+      if (canvas.classList.contains('design')) {
+        draw(canvas, designParts(player.designs[Number(canvas.dataset.index)].pieces), {
+          max: 300,
+        });
+        continue;
+      }
+      const id = Number(canvas.dataset.toy);
+      draw(canvas, model(id).parts, {
+        color: player.wins[id]?.color ?? levels[id - 1].color,
+        max: 300,
+        fill: 0.91,
+      });
+    }
+  });
   const observer = new IntersectionObserver(
     (items) => {
       for (const entry of items) {
-        if (stop || !entry.isIntersecting) continue;
-        const canvas = entry.target;
-        observer.unobserve(canvas);
-        const id = Number(canvas.dataset.toy);
-        draw(canvas, model(id).parts, {
-          color: player.wins[id]?.color ?? levels[id - 1].color,
-          max: 300,
-          fill: 0.91,
-        });
+        if (stop) return;
+        if (entry.isIntersecting) resize.observe(entry.target);
+        else resize.unobserve(entry.target);
       }
     },
     { rootMargin: '40px' },
   );
-  $$('canvas[data-toy]', root).forEach((c) => observer.observe(c));
+  $$('canvas[data-toy], canvas.design', root).forEach((c) => observer.observe(c));
   return () => {
     stop = true;
     observer.disconnect();
+    resize.disconnect();
   };
 }
 export function turntable(canvas, parts, options = {}) {
@@ -50,8 +66,21 @@ export function turntable(canvas, parts, options = {}) {
     pitch = options.pitch ?? 0.3,
     color = options.color ?? 0;
   let raf, still, origin;
+  let shown = parts,
+    framePoints,
+    layer;
   const paint = (fast = false) => {
-    if (canvas.isConnected) draw(canvas, parts, { ...options, yaw, pitch, color, fast });
+    if (canvas.isConnected)
+      draw(canvas, shown, {
+        ...options,
+        frame: parts,
+        framePoints,
+        layer,
+        yaw,
+        pitch,
+        color,
+        fast,
+      });
   };
   function turn(dx, dy = 0, fast = false) {
     yaw += dx;
@@ -95,6 +124,19 @@ export function turntable(canvas, parts, options = {}) {
   resize.observe(canvas);
   return {
     turn,
+    snapshot: () => ({ parts: shown, yaw, pitch }),
+    frame(points, view) {
+      framePoints = points;
+      layer = {};
+      yaw = view.yaw ?? yaw;
+      pitch = view.pitch ?? pitch;
+    },
+    show(next, fast = false) {
+      clearTimeout(still);
+      cancelAnimationFrame(raf);
+      shown = next;
+      paint(fast);
+    },
     setColor(value) {
       color = value;
       paint();
@@ -108,7 +150,7 @@ export function turntable(canvas, parts, options = {}) {
 }
 
 // Save a picture locally. No upload, account or sharing service is involved.
-export function postcard(parts, color, name) {
+export function postcard(parts, color, name, view = {}) {
   const out = document.createElement('canvas');
   out.width = 1200;
   out.height = 1000;
@@ -130,7 +172,7 @@ export function postcard(parts, color, name) {
   const canvas = document.createElement('canvas');
   canvas.style.cssText = 'position:fixed;left:-1700px;top:0;width:1040px;height:755px';
   document.body.append(canvas);
-  draw(canvas, parts, { color, max: 1800, fill: 0.94 });
+  draw(canvas, parts, { color, yaw: view.yaw, pitch: view.pitch, max: 1800, fill: 0.94 });
   ctx.drawImage(canvas, 80, 105, 1040, 755);
   canvas.remove();
   ctx.fillStyle = '#56260d';
@@ -139,18 +181,11 @@ export function postcard(parts, color, name) {
   ctx.fillText(name, 600, 96, 1100);
   ctx.font = '600 44px Fredoka, sans-serif';
   ctx.fillText('Little Carpenter', 600, 948);
-  out.toBlob((file) => {
-    if (!file) return;
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(file);
-    link.download =
-      'little-carpenter-' +
-      (name
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .slice(0, 36) || 'build') +
-      '.png';
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 30000);
-  });
+  savePicture(
+    out,
+    name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .slice(0, 36) || 'build',
+  );
 }

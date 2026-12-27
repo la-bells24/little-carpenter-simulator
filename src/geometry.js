@@ -8,8 +8,14 @@ export function turn([x, y, z], angles) {
   if (c) [x, y] = [x * Math.cos(c) - y * Math.sin(c), x * Math.sin(c) + y * Math.cos(c)];
   return [x, y, z];
 }
+// The part's local angle comes first. Its whole assembly can then turn on a
+// different axis (for example, a sloping brace on a hinged door).
+export function orient(part, local) {
+  const v = turn(local, part.rot);
+  return part.pivotTurn ? turn(v, part.pivotTurn) : v;
+}
 export function point(part, local) {
-  const p = turn(local, part.rot);
+  const p = orient(part, local);
   return [p[0] + part.at[0], p[1] + part.at[1], p[2] + part.at[2]];
 }
 
@@ -37,16 +43,18 @@ export function builder() {
       mat,
       Math.atan2(y2 - y1, x2 - x1),
     );
-  const cyl = (x, y, z, r, d, mat = 'oak', angle) => add('cyl', x, y, z, r * 2, r * 2, d, mat, angle);
+  const cyl = (x, y, z, r, d, mat = 'oak', angle) =>
+    add('cyl', x, y, z, r * 2, r * 2, d, mat, angle);
   const post = (x, y, z, r, h, mat, angle = 0) => cyl(x, y, z, r, h, mat, [Math.PI / 2, 0, angle]);
   const tri = (x, y, z, w, h, d, mat = 'pine', angle) => add('tri', x, y, z, w, h, d, mat, angle);
+  const oval = (x, y, z, w, h, d, mat, angle) => add('oval', x, y, z, w, h, d, mat, angle);
   const group = (name, fn) => {
     const previous = section;
     section = name;
     fn();
     section = previous;
   };
-  return { parts, add, box, beam, cyl, post, tri, group };
+  return { parts, add, box, beam, cyl, post, tri, oval, group };
 }
 
 export function normalize(x, y, z) {
@@ -70,7 +78,52 @@ export function shape(part) {
   };
   const quad = (a, b, c, d) => triangles.push(a, b, c, a, c, d);
   const [x, y, z] = part.size.map((n) => n / 2);
-  if (part.type === 'cyl') {
+  if (part.type === 'oval') {
+    const top = vertex([0, y, 0], [0, 1, 0]);
+    const bottom = vertex([0, -y, 0], [0, -1, 0]);
+    const count = 16;
+    let previous;
+    for (let i = 1; i < 10; i++) {
+      const theta = (i * Math.PI) / 10;
+      const ring = [];
+      for (let j = 0; j < count; j++) {
+        const phi = (j * Math.PI * 2) / count;
+        const u = Math.sin(theta) * Math.cos(phi);
+        const v = Math.cos(theta);
+        const w = Math.sin(theta) * Math.sin(phi);
+        ring.push(vertex([x * u, y * v, z * w], normalize(u / x, v / y, w / z)));
+      }
+      for (let j = 0; j < count; j++) {
+        const k = (j + 1) % count;
+        if (previous) quad(previous[j], previous[k], ring[k], ring[j]);
+        else triangles.push(top, ring[k], ring[j]);
+        if (i === 9) triangles.push(bottom, ring[j], ring[k]);
+      }
+      previous = ring;
+    }
+  } else if (part.type === 'ring') {
+    const count = 40;
+    const edge = [];
+    for (let j = 0; j < count; j++) {
+      const u = Math.cos((j * Math.PI * 2) / count);
+      const v = Math.sin((j * Math.PI * 2) / count);
+      edge.push([
+        vertex([u * x, v * y, -z], [u, v, 0]),
+        vertex([u * x, v * y, z * 0.59], [u, v, 0]),
+        vertex([u * x * 0.94, v * y * 0.94, z], [0, 0, 1]),
+        vertex([u * x * 0.78, v * y * 0.78, z], [0, 0, 1]),
+        vertex([u * x * 0.73, v * y * 0.73, z * 0.59], [-u, -v, 0]),
+        vertex([u * x * 0.73, v * y * 0.73, -z], [-u, -v, 0]),
+        vertex([u * x * 0.73, v * y * 0.73, -z], [0, 0, -1]),
+        vertex([u * x, v * y, -z], [0, 0, -1]),
+      ]);
+    }
+    for (let i = 0; i < count; i++) {
+      const a = edge[i],
+        b = edge[(i + 1) % count];
+      for (const j of [0, 1, 2, 3, 4, 6]) quad(a[j], b[j], b[j + 1], a[j + 1]);
+    }
+  } else if (part.type === 'cyl') {
     const count = 32,
       r = x,
       b = Math.min(z * 0.38, r * 0.14, 0.068);
@@ -93,7 +146,14 @@ export function shape(part) {
       const j = (i + 1) % count;
       for (let l = 0; l < 3; l++) quad(loops[l][i], loops[l][j], loops[l + 1][j], loops[l + 1][i]);
       if (i > 0 && i < count - 1)
-        triangles.push(loops[0][0], loops[0][j], loops[0][i], loops[3][0], loops[3][i], loops[3][j]);
+        triangles.push(
+          loops[0][0],
+          loops[0][j],
+          loops[0][i],
+          loops[3][0],
+          loops[3][i],
+          loops[3][j],
+        );
     }
   } else if (part.type === 'tri') {
     const p = [

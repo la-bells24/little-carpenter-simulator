@@ -12,7 +12,15 @@ import {
   soundButton,
   notice,
 } from './ui.js';
-import { loadState, persist, available, faces, playerColors, makePlayer, nextLevel } from './store.js';
+import {
+  loadState,
+  persist,
+  available,
+  faces,
+  playerColors,
+  makePlayer,
+  nextLevel,
+} from './store.js';
 import { wakeSound, fx, soundOn, hush } from './audio.js';
 
 const app = $('#app'),
@@ -29,6 +37,7 @@ function setMotion() {
   );
 }
 setMotion();
+matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', setMotion);
 function save() {
   if (!persist(state)) notice('This browser can’t save. You can still play here.');
 }
@@ -87,6 +96,8 @@ function home() {
 import { levels, level, ranks, chapter } from './levels.js';
 import { model } from './models.js';
 import { toy, paintThumbs, turntable, postcard, spinButtons } from './turntable.js';
+import { finishedToy } from './playtime.js';
+import { certificate } from './certificate.js';
 
 let page = 0,
   currentBuild = 1,
@@ -164,7 +175,10 @@ function showMap(index) {
     const line = d
       .map(
         ([x, y], i) =>
-          (i ? 'L' : 'M') + (x * trail.clientWidth) / 100 + ' ' + ((y * trail.clientHeight) / 100 - 5),
+          (i ? 'L' : 'M') +
+          (x * trail.clientWidth) / 100 +
+          ' ' +
+          ((y * trail.clientHeight) / 100 - 5),
       )
       .join(' ');
     svg.innerHTML = ['#b67625', '#f8bd54', '#ffde8a', '#fff6bf']
@@ -185,6 +199,7 @@ function showProgress(choose = false) {
     choose ? 'Choose levels' : 'My progress',
     `
   ${choose ? '' : `<div class="score-line">${art('star')} ${totalStars(player)} / 150 <span>·</span> ${countWins()} / 50 builds</div>`}
+  ${!choose && !nextLevel(player) ? action('certificate', icon('award') + 'My certificate', 'blue') : ''}
   <div class="rank-list">${ranks
     .map(
       ([name, about], i) => `
@@ -226,7 +241,8 @@ function about() {
     `<div class="help">
     <p><b>Play</b> starts with a birdhouse. Follow Chip’s tip at each step. Tap the light bulb for a hint.</p>
     <p><b>Levels</b> opens all 50 projects. Tap the name at the top to change groups.</p>
-    <p><b>My Builds</b> holds finished projects. Turn a model or save its picture.</p>
+    <p><b>Stars</b> show your progress. Finish all 50 projects to earn a certificate.</p>
+    <p><b>My Builds</b> holds finished projects. Tap <b>Try it</b> to play with a toy. Move the slider, turn it around or save its picture.</p>
     <p><b>Free Build</b> lets you invent your own toy. Pick a block, then tap the board.</p>
     <p class="safety">These are pretend tools. Always ask an adult to help with real tools.</p>
     <p class="footnote">No accounts or ads. Each browser saves its own players and builds. Read-aloud uses your device’s speech service.</p>
@@ -316,9 +332,7 @@ function shelf() {
       </section></div>`
     }
     ${items.length ? `<footer class="shelf-footer">${action(free ? 'free' : 'levels', icon('plus') + (free ? 'Open Free Build' : 'Build more'), 'green')}</footer>` : ''}`;
-  if (free)
-    $$('.design').forEach((c) => draw(c, studioParts(items[+c.dataset.index].pieces), { max: 300 }));
-  else cleanup = paintThumbs(app, player);
+  cleanup = paintThumbs(app, player, studioParts);
 }
 function showcase(id, custom = false) {
   const l = custom ? player.designs[id] : level(id);
@@ -327,7 +341,11 @@ function showcase(id, custom = false) {
   currentBuild = id;
   mode = custom ? 'free' : 'guided';
   app.innerHTML =
-    siteHeader(`<h1 class="plaque">${esc(l.name)}</h1>`, 'shelf', button('download', 'Save picture')) +
+    siteHeader(
+      `<h1 class="plaque">${esc(l.name)}</h1>`,
+      'shelf',
+      button('download', 'Save picture'),
+    ) +
     `
     <div class="exhibit">
       ${custom ? '' : rating(player.wins[id].stars, true)}
@@ -340,9 +358,9 @@ function showcase(id, custom = false) {
         ${action(custom ? 'load-design' : 'open-level', icon(custom ? 'edit' : 'restart') + (custom ? 'Edit design' : 'Build again'), 'green', `data-id="${id}"`)}
       </div>
     </div>`;
-  currentSpin = turntable($('.toy-view canvas'), custom ? studioParts(l.pieces) : model(id).parts, {
-    color: custom ? 0 : player.wins[id].color,
-  });
+  currentSpin = custom
+    ? turntable($('.toy-view canvas'), studioParts(l.pieces))
+    : finishedToy($('.toy-view canvas'), id, player.wins[id].color);
   cleanup = () => {
     currentSpin?.destroy();
     currentSpin = null;
@@ -405,6 +423,10 @@ panel.addEventListener('click', (e) => {
   if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)
     panel.close();
 });
+panel.addEventListener('close', () => {
+  // Drop the full-size certificate canvas as soon as the preview closes.
+  if (!panel.open) panel.replaceChildren();
+});
 function updateSettings() {
   soundOn(state.sound);
   setMotion();
@@ -424,7 +446,8 @@ document.addEventListener('click', (e) => {
       return go('home');
     case 'play':
       return go(
-        'level/' + (player.drafts[player.last] ? player.last : nextLevel(player, player.last - 1) || 1),
+        'level/' +
+          (player.drafts[player.last] ? player.last : nextLevel(player, player.last - 1) || 1),
       );
     case 'open-level':
       return go('level/' + id);
@@ -462,14 +485,16 @@ document.addEventListener('click', (e) => {
       if (currentSpin) return currentSpin.turn(act === 'turn-left' ? 0.45 : -0.45);
       return screen?.action(act, el, e);
     case 'download': {
+      const picture = currentSpin?.snapshot() || screen?.snapshot?.();
       if (mode === 'free') {
         const d = player.designs[currentBuild];
-        return postcard(studioParts(d.pieces), 0, d.name);
+        return postcard(picture?.parts || studioParts(d.pieces), 0, d.name, picture);
       }
       return postcard(
-        model(currentBuild).parts,
+        picture?.parts || model(currentBuild).parts,
         player.wins[currentBuild].color,
         level(currentBuild).name,
+        picture,
       );
     }
     case 'settings':
@@ -478,6 +503,12 @@ document.addEventListener('click', (e) => {
       return about();
     case 'progress':
       return showProgress();
+    case 'certificate':
+      if (!nextLevel(player)) {
+        screen?.pause?.();
+        return certificate(player, pop);
+      }
+      return;
     case 'players':
       return players();
     case 'switch':

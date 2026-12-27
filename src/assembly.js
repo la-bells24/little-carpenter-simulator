@@ -86,7 +86,8 @@ export function fit({ stage, w, step, m, draft, level, message, miss, hinted, ch
     slot = $('.socket', stage);
   const hasNails = level.steps.some((s) => s.type === 'nail');
   const current = () => step.names[w.count];
-  const hint = () => (current() ? 'Find “' + current() + '” in the tray below.' : 'All the pieces fit.');
+  const hint = () =>
+    current() ? 'Find “' + current() + '” in the tray below.' : 'All the pieces fit.';
   const prompt = () => {
     if (!current()) return;
     const name = current().toLowerCase();

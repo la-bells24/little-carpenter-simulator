@@ -29,6 +29,8 @@ try {
   await p.locator('.swatch').first().click();
   await p.locator('[data-action="work-finish"]').click();
   await p.waitForSelector('.victory');
+  await p.locator('[data-action="try-it"]').click();
+  assert.ok(Number(await p.locator('.motion-label input').inputValue()) > 0);
   assert.equal(
     await p.evaluate((k) => JSON.parse(localStorage.getItem(k)).players[0].wins[1].stars, key),
     3,
@@ -37,7 +39,10 @@ try {
   await p.reload();
   await p.waitForSelector('.location');
   assert.equal(await p.locator('.location').count(), 10);
-  assert.equal(await p.evaluate(() => [...document.images].every((img) => img.naturalWidth > 0)), true);
+  assert.equal(
+    await p.evaluate(() => [...document.images].every((img) => img.naturalWidth > 0)),
+    true,
+  );
   await p.goto(url + '#free');
   await p.reload();
   await p.waitForSelector('.board');

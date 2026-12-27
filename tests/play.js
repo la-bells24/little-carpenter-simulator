@@ -1,5 +1,6 @@
 // Campaign regression through the published UI. No answer keys or writes to storage.
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { launch } from './server.js';
 import { level, levels } from '../src/levels.js';
 import { solvePlan, boardMark, braceDirection, holes, orderFor } from '../src/puzzles.js';
@@ -123,6 +124,11 @@ try {
       count++;
     }
     await exists('.victory');
+    await click('try-it');
+    assert.ok(
+      Number(await p.locator('.motion-label input').inputValue()) > 0,
+      l.name + ' did not move',
+    );
     const pl = await read();
     assert.deepEqual(pl.wins[l.id], { stars: 3, color: id % 10 });
     assert.equal(pl.drafts[l.id], undefined);
@@ -138,12 +144,39 @@ try {
       Object.values(player.wins).reduce((t, l) => t + l.stars, 0),
       150,
     );
+    await click('certificate');
+    await exists('#award-form button:enabled');
+    const preview = p.locator('.award-preview canvas');
+    assert.match(await preview.getAttribute('aria-label'), /Builder.*150 stars/);
+    const nickname = 'Lee & friends <3';
+    await p.fill('#award-name', nickname);
+    assert.ok((await preview.getAttribute('aria-label')).includes(nickname));
+    const file = p.waitForEvent('download');
+    await p.locator('#award-form button').click();
+    const download = await file;
+    assert.equal(download.suggestedFilename(), 'little-carpenter-certificate.png');
+    const bytes = await readFile(await download.path());
+    assert.equal(bytes.toString('ascii', 1, 4), 'PNG');
+    assert.equal(bytes.readUInt32BE(16), 2800);
+    assert.equal(bytes.readUInt32BE(20), 1980);
+    assert.equal((await read()).name, player.name);
+    await click('dismiss');
+    console.log('Earned and downloaded a personalized certificate for all 50 projects.');
+  } else {
+    assert.equal(await p.locator('[data-action="certificate"]').count(), 0);
   }
   await click('work-collection');
   await exists('.collected');
   await p.reload();
   await exists('.collected');
   assert.equal(await p.locator('.collected').count(), end - start + 1);
+  if (start === 1 && end === levels.length) {
+    await click('progress');
+    await click('certificate');
+    await exists('#award-form button:enabled');
+    assert.equal(await p.locator('#award-name').inputValue(), player.name);
+    await click('dismiss');
+  }
   assert.deepEqual(errors, []);
   console.log('Restored the collection after a reload.');
 } catch (error) {

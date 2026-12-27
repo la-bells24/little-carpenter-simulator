@@ -1,6 +1,6 @@
 // A small orthographic renderer. It also works on shared tablets with WebGL
 // disabled. Only a change to the model or view repaints the canvas.
-import { shape, point, turn, normalize } from './geometry.js';
+import { shape, orient, normalize } from './geometry.js';
 
 export const finishes = [
   ['Cherry red', '#e44630'],
@@ -66,6 +66,32 @@ function axes(yaw, pitch) {
 const sun = axes(Math.atan2(light[0], light[2]), Math.asin(light[1]));
 export const defaultView = { yaw: 0.48, pitch: 0.3 };
 
+// Outward face normals are local to a shape. Reuse them while the model
+// moves. Transforming the camera direction once per part is cheaper than
+// recomputing a cross product for every triangle in every frame.
+const faceCache = new WeakMap();
+function localFaces(mesh) {
+  if (faceCache.has(mesh)) return faceCache.get(mesh);
+  const { triangles: t, pts, normals } = mesh;
+  const faces = [];
+  for (let i = 0; i < t.length; i += 3) {
+    const a = t[i],
+      b = t[i + 1],
+      c = t[i + 2];
+    const normal = normals[a].map((v, j) => v + normals[b][j] + normals[c][j]);
+    const ab = pts[b].map((v, j) => v - pts[a][j]),
+      ac = pts[c].map((v, j) => v - pts[a][j]);
+    const real = normalize(
+      ab[1] * ac[2] - ab[2] * ac[1],
+      ab[2] * ac[0] - ab[0] * ac[2],
+      ab[0] * ac[1] - ab[1] * ac[0],
+    );
+    faces.push([a, b, c, dot(real, normal) < 0 ? real.map((v) => -v) : real]);
+  }
+  faceCache.set(mesh, faces);
+  return faces;
+}
+
 const cache = new WeakMap();
 function world(part) {
   if (cache.has(part)) return cache.get(part);
@@ -74,30 +100,24 @@ function world(part) {
   const long = w >= h && w >= d ? 0 : h >= d ? 1 : 2;
   const s1 = (long + 1) % 3,
     s2 = (long + 2) % 3;
+  const r = orient(part, [1, 0, 0]),
+    s = orient(part, [0, 1, 0]),
+    k = orient(part, [0, 0, 1]);
+  const transform = (v) => [
+    r[0] * v[0] + s[0] * v[1] + k[0] * v[2],
+    r[1] * v[0] + s[1] * v[1] + k[1] * v[2],
+    r[2] * v[0] + s[2] * v[1] + k[2] * v[2],
+  ];
   const vertices = mesh.pts.map((v, i) => {
-    const p = point(part, v);
-    const n = turn(mesh.normals[i], part.rot);
+    const p = transform(v);
+    p[0] += part.at[0];
+    p[1] += part.at[1];
+    p[2] += part.at[2];
+    const n = transform(mesh.normals[i]);
     const diffuse = 0.72 + 0.12 * n[1] + 0.34 * Math.max(dot(light, n), 0) + 0.04 * n[2];
     return { p, n, diffuse, u: v[long], v: v[s1] + v[s2] * 0.79 };
   });
-  // Culling is based on the outward averaged normals, independent of winding.
-  const { triangles: t } = mesh;
-  const faces = [];
-  for (let i = 0; i < t.length; i += 3) {
-    const a = vertices[t[i]],
-      b = vertices[t[i + 1]],
-      c = vertices[t[i + 2]];
-    const normal = a.n.map((v, j) => v + b.n[j] + c.n[j]);
-    const ab = b.p.map((v, j) => v - a.p[j]),
-      ac = c.p.map((v, j) => v - a.p[j]);
-    const real = normalize(
-      ab[1] * ac[2] - ab[2] * ac[1],
-      ab[2] * ac[0] - ab[0] * ac[2],
-      ab[0] * ac[1] - ab[1] * ac[0],
-    );
-    faces.push([t[i], t[i + 1], t[i + 2], dot(real, normal) < 0 ? real.map((v) => -v) : real]);
-  }
-  const res = { part, vertices, faces };
+  const res = { part, vertices, faces: localFaces(mesh), r, s, k };
   cache.set(part, res);
   return res;
 }
@@ -109,15 +129,16 @@ export function camera(parts, width, height, options = {}) {
     b = Infinity,
     t = -Infinity,
     k = -Infinity;
-  for (const part of parts)
-    for (const { p } of world(part).vertices) {
-      const x = dot(p, r),
-        y = dot(p, u);
-      if (x < l) l = x;
-      if (x > k) k = x;
-      if (y < b) b = y;
-      if (y > t) t = y;
-    }
+  function include(p) {
+    const x = dot(p, r),
+      y = dot(p, u);
+    if (x < l) l = x;
+    if (x > k) k = x;
+    if (y < b) b = y;
+    if (y > t) t = y;
+  }
+  for (const part of parts) for (const { p } of world(part).vertices) include(p);
+  if (options.framePoints) for (const p of options.framePoints) include(p);
   if (!parts.length) {
     l = b = -1;
     k = t = 1;
@@ -167,6 +188,7 @@ function raster(models, cam, depth, rgba, options, shadow) {
   const sh = !!shadow;
   const spec = normalize(f[0] + light[0], f[1] + light[1], f[2] + light[2]);
   for (let index = 0; index < models.length; index++) {
+    if (!models[index]) continue;
     const m = models[index],
       part = m.part;
     const ghost = part.section && options.ghost === part.section;
@@ -183,8 +205,10 @@ function raster(models, cam, depth, rgba, options, shadow) {
       const [sx, sy, sz] = sh ? shadow.cam.project(p) : [0, 0, 0];
       return { x, y, z, sx, sy, sz, u, v, diffuse, h };
     });
+    const direction = [dot(m.r, f), dot(m.s, f), dot(m.k, f)];
+    const sunDirection = sh && [dot(m.r, light), dot(m.s, light), dot(m.k, light)];
     for (const [i, j, k, normal] of m.faces) {
-      if (dot(normal, f) <= 0.00001) continue;
+      if (dot(normal, direction) <= 0.00001) continue;
       const a = vertices[i],
         b = vertices[j],
         c = vertices[k];
@@ -202,7 +226,9 @@ function raster(models, cam, depth, rgba, options, shadow) {
         fy = -ex / det,
         gx = -dy / det,
         gy = dx / det;
-      const bias = sh ? Math.min(6, 0.65 + 1.05 / Math.max(0.01, Math.abs(dot(normal, light)))) : 0;
+      const bias = sh
+        ? Math.min(6, 0.65 + 1.05 / Math.max(0.01, Math.abs(dot(normal, sunDirection))))
+        : 0;
       for (let y = y0; y <= y1; y++) {
         let v = (x0 + 0.5 - a.x) * fx + (y + 0.5 - a.y) * fy;
         let w = (x0 + 0.5 - a.x) * gx + (y + 0.5 - a.y) * gy;
@@ -236,9 +262,12 @@ function raster(models, cam, depth, rgba, options, shadow) {
           if (grain) {
             const s = a.u * u + b.u * v + c.u * w + seed,
               t = a.v * u + b.v * v + c.v * w + seed;
-            const phase = t * 26 + 1.2 * Math.sin(s * 1.9 + t * 4.3) + 1.1 * Math.sin(t * 7 + s * 0.8);
+            const phase =
+              t * 26 + 1.2 * Math.sin(s * 1.9 + t * 4.3) + 1.1 * Math.sin(t * 7 + s * 0.8);
             const line =
-              Math.sin(phase) + 0.55 * Math.sin(phase * 2.3 + s * 0.4) + 0.6 * Math.sin(phase * 0.36);
+              Math.sin(phase) +
+              0.55 * Math.sin(phase * 2.3 + s * 0.4) +
+              0.6 * Math.sin(phase * 0.36);
             diff += line * (mat === 'paint' || mat === 'teal' ? 0.026 : 0.041);
           }
           const id = p * 4;
@@ -293,7 +322,41 @@ function contact(cam, depth, rgba) {
     }
   }
 }
+// During playback, keep the color and depth of the stationary parts. Drawing
+// only the moving pieces still hides a horse behind the center of the carousel
+// or a toy car behind the rails. Preserve indices so the wood grain stays put.
+function renderMotion(parts, width, height, options) {
+  const { layer, frame, framePoints, yaw, pitch, color } = options;
+  if (
+    layer.cam?.width !== width ||
+    layer.cam?.height !== height ||
+    layer.frame !== frame ||
+    layer.framePoints !== framePoints ||
+    layer.yaw !== yaw ||
+    layer.pitch !== pitch ||
+    layer.color !== color ||
+    parts.some((p, i) => (p === frame[i]) !== layer.fixed[i])
+  ) {
+    const cam = camera(frame, width, height, options);
+    const fixed = parts.map((p, i) => p === frame[i]);
+    const depth = new Float32Array(width * height).fill(-Infinity);
+    const pixels = new Uint8ClampedArray(width * height * 4);
+    raster(
+      parts.map((p, i) => (fixed[i] ? world(p) : null)),
+      cam,
+      depth,
+      pixels,
+      options,
+    );
+    Object.assign(layer, { cam, frame, framePoints, yaw, pitch, color, fixed, depth, pixels });
+  }
+  const pixels = layer.pixels.slice();
+  const moving = parts.map((p, i) => (layer.fixed[i] ? null : world(p)));
+  raster(moving, layer.cam, layer.depth.slice(), pixels, options);
+  return { pixels, cam: layer.cam };
+}
 export function render(parts, width, height, options = {}) {
+  if (options.layer && options.fast) return renderMotion(parts, width, height, options);
   const cam = camera(options.frame || parts, width, height, options);
   const pixels = new Uint8ClampedArray(width * height * 4);
   const depth = new Float32Array(width * height).fill(-Infinity);

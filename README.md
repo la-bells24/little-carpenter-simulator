@@ -4,7 +4,7 @@
 
 ![Chip the beaver with his birdhouse](assets/cover.jpg)
 
-Help Chip make 50 wooden projects. Start with a birdhouse, take on a Ferris wheel and finish with a treehouse. Each project is a 3D toy you can turn, paint and keep on your shelf.
+Help Chip make 50 wooden projects. Start with a birdhouse, take on a Ferris wheel and finish with a treehouse. Each project is a 3D toy you can paint, play with and keep on your shelf.
 
 ## How to play
 
@@ -20,7 +20,9 @@ Help Chip make 50 wooden projects. Start with a birdhouse, take on a Ferris whee
 
 There are 321 steps in total. Get one star for finishing, one for avoiding mistakes and one for working without a hint. Try again as often as you like. Your best score stays. There are no timers or purchases.
 
-**My Builds** holds your finished toys. Drag to look around a model, use the arrows to turn it or save a picture to your device.
+**Try it** brings a finished toy to life. Spin a propeller, roll a marble down ramps or use the treehouse pulley to lift a basket of apples. Use the slider to set a clock to the minute or see which way each gear turns. Drag to look around a toy, use the arrows to turn it or save a picture of your favorite pose. Return to **My Builds** to play again.
+
+**My certificate** appears when you finish all 50 projects in any order. You can also open it by tapping the star count. The printable PNG shows your stars and five toys in your own paint colors. You can change the nickname on the certificate without changing the player profile. The game makes the picture on your device.
 
 **Free Build** lets you invent your own toys with eight kinds of blocks and ten finishes. Start from a clear board or choose a cottage, truck or castle with the **+** button. Tap the board to place a part. A wide piece spans three squares, centered where you tap. Tap a piece to build higher. Choose the eraser to remove a piece. Save up to 12 designs per player.
 
@@ -29,7 +31,7 @@ On a keyboard, use Tab to move between controls. Press Enter or Space to use the
 ## For families
 
 - Choose the player picture for up to six separate profiles. Pick a nickname. Profiles, stars, work in progress and designs stay in this browser. Clearing site data removes them. Private browsing may discard them when the window closes.
-- After the first online visit finishes caching the game, you can play offline in browsers that support service workers. Read-aloud depends on your device's voices. Tool sounds and motion can be turned down in Settings.
+- After the first online visit finishes caching the game, you can play offline in browsers that support service workers. Read-aloud depends on your device's voices. Settings lets you mute tool sounds or choose **Less motion**. With less motion on, **Try it** moves a toy one step per tap. The slider still works.
 - This is a pretend workshop. Ask an adult to help with real tools. Dimensions, cut allowances and connections are simplified for the puzzles. These toys are not construction plans.
 
 ## Run and test
@@ -46,6 +48,6 @@ Run `npm start` with Python 3 installed and visit [the local game](http://127.0.
 
 ## Inside the workshop
 
-The [project plans](src/levels.js) and [3D models](src/models.js) share named parts. The [renderer](src/render.js) draws the wooden pieces, lighting, contact shadows and picking map on a canvas. It works without WebGL. The [puzzles](src/puzzles.js) include a packing solver that can find a next move or spot a dead end with the player's current pieces.
+The [project plans](src/levels.js) and [3D models](src/models.js) share named parts. The [renderer](src/render.js) draws the wooden pieces, lighting, contact shadows and picking map on a canvas. It works without WebGL. The [motion code](src/motion.js) moves each part around its own hinge, axle or track. The [puzzles](src/puzzles.js) include a packing solver that can find a next move or spot a dead end with the player's current pieces.
 
 The scene art, title and icons were created for this project with the built-in image generator. See the [art sources and prompts](assets/art-sources.json). The models are made from code. [Fredoka](assets/fonts/fredoka-OFL.txt) and [Nunito](assets/fonts/nunito-OFL.txt) are bundled under the SIL Open Font License.

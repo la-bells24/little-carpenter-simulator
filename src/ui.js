@@ -12,6 +12,8 @@ const paths = {
   close: '<path d="M5 5l14 14M19 5 5 19" stroke-width="4.2"/>',
   check: '<path d="m3.5 12 5.7 5.7L20 6.5" stroke-width="4"/>',
   play: '<path fill="currentColor" stroke="none" d="M3.4 4.3Q3.4.4 7 2.2L21 10q3.5 2 0 4L7 21.8q-3.6 1.8-3.6-2.2Z"/>',
+  pause: '<path d="M7 4v16m10-16v16" stroke-width="5.5"/>',
+  step: '<path fill="currentColor" stroke="none" d="M3 4Q3 1 6 3l11 8q1 1 0 2L6 21q-3 2-3-1Z"/><path d="M20 4v16" stroke-width="3.5"/>',
   plus: '<path d="M3.5 12h17M12 3.5v17" stroke-width="3.6"/>',
   minus: '<path d="M3.5 12h17" stroke-width="3.6"/>',
   restart: '<path d="M3 11a9 9 0 1 1 3 8M3 4v7h7" stroke-width="3"/>',
@@ -20,6 +22,8 @@ const paths = {
   rotate: '<path d="M16 4 20 8l-4 4M19 8C7 5-1 12 4 16q8 6 17 0"/>',
   edit: '<path d="M4 15 17 2l5 5L9 20l-6 1zM14 5l5 5"/>',
   download: '<path d="M12 3v12m-5-5 5 5 5-5M3 16v4h18v-4"/>',
+  award:
+    '<path d="m6.8 13-3 8.4 4.4-1.3 2.1 2.5 1.7-6m5.2-3.6 3 8.4-4.4-1.3-2.1 2.5-1.7-6" stroke-width="2"/><circle cx="12" cy="9" r="7.4" stroke-width="2.3"/><path d="m12 4.6 1.3 2.8 3.1.4-2.2 2.2.5 3-2.7-1.4-2.7 1.4.5-3-2.2-2.2 3.1-.4Z" fill="currentColor" stroke="none"/>',
   save: '<path d="M4 3h13l4 4v14H3V3ZM8 3v6h8V3m-9 18v-7h10v7"/>',
   erase: '<path d="m11 20 10-10-7-7L2 15l5 5h14M8 9l7 7"/>',
   help: '<path d="M6 8a6 6 0 1 1 8.5 5.5Q12 14 12 16M12 21h.1" stroke-width="3.8"/>',
@@ -56,6 +60,17 @@ export const rating = (stars, large = false) =>
   `<span class="rating${large ? ' big' : ''}" aria-label="${stars} out of 3 stars" role="img">${[1, 2, 3].map((i) => (i <= stars ? art('star') : icon('star'))).join('')}</span>`;
 export const noop = () => {};
 
+export function savePicture(canvas, name) {
+  canvas.toBlob((file) => {
+    if (!file) return notice('The picture could not be saved. Please try again.');
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(file);
+    link.download = 'little-carpenter-' + name + '.png';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+  });
+}
+
 let noticeTimer;
 export function notice(text, ms = 2800) {
   const el = $('#notice');
@@ -65,7 +80,12 @@ export function notice(text, ms = 2800) {
   if (text) noticeTimer = setTimeout(() => el.classList.remove('open'), ms);
 }
 
-export function burst(x, y, amount = 12, colors = ['#fff8a0', '#ffb213', '#fff', '#ff685c', '#1ddbb0']) {
+export function burst(
+  x,
+  y,
+  amount = 12,
+  colors = ['#fff8a0', '#ffb213', '#fff', '#ff685c', '#1ddbb0'],
+) {
   if (document.body.classList.contains('calm')) return;
   const root = $('#effects');
   for (let i = 0; i < amount; i++) {

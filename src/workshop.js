@@ -4,7 +4,8 @@ import { chapter, stepNames, ranks } from './levels.js';
 import { model } from './models.js';
 import { newDraft, ready, advance } from './puzzles.js';
 import { finish, nextLevel } from './store.js';
-import { spinButtons, turntable } from './turntable.js';
+import { spinButtons } from './turntable.js';
+import { finishedToy } from './playtime.js';
 import { nail, fit, paint } from './assembly.js';
 import { sand, measure, angle, drill, joint, plan, brace } from './bench.js';
 
@@ -27,9 +28,15 @@ export function startWorkshop({ app, state, player, level, save, go, pop }) {
     m = model(id);
   let draft = player.drafts[id] || newDraft(level);
   if (!level.steps[draft.step]) draft = newDraft(level);
-  // Recover cleanly if a reload interrupts the short step celebration.
+  // Recover a solved step after a reload. Changing a dial or laying a
+  // brace alone does not count as pressing Cut, Join or Test frame.
   try {
-    advance(level, draft);
+    if (
+      draft.work.confirmed ||
+      !['angle', 'joint', 'brace'].includes(level.steps[draft.step].type)
+    ) {
+      advance(level, draft);
+    }
   } catch {
     draft = newDraft(level);
   }
@@ -92,7 +99,7 @@ export function startWorkshop({ app, state, player, level, save, go, pop }) {
       save();
       $('[data-action="sound"]').outerHTML = soundButton(true);
     }
-    const text = [instruction, $('#tip')?.textContent].filter(Boolean).join(' ');
+    const text = [job?.read?.(), instruction, $('#tip')?.textContent].filter(Boolean).join(' ');
     if (!readAloud(text)) notice(text, 4500);
   }
   function feedback(text, bad = false) {
@@ -109,9 +116,11 @@ export function startWorkshop({ app, state, player, level, save, go, pop }) {
     alertTimer = setTimeout(() => message(), 3100);
   }
   function check() {
-    save();
-    if (!ready(level, draft) || locked) return;
+    if (locked) return;
+    if (!ready(level, draft)) return save();
     locked = true;
+    draft.work.confirmed = true;
+    save();
     const box = $('.station');
     box.classList.add('solved');
     $('.guide').classList.remove('error');
@@ -187,19 +196,21 @@ export function startWorkshop({ app, state, player, level, save, go, pop }) {
     hush();
     clearTimeout(timer);
     clearTimeout(alertTimer);
+    const firstWin = !player.wins[id];
     const stars = finish(player, id, draft, color);
     save();
     fx('yay');
     const total = Object.keys(player.wins).length,
       chapterIndex = chapter(id);
-    const full = total === 50;
-    const badge = Array.from({ length: 10 }, (_, i) => player.wins[10 * chapterIndex + i + 1]).every(
-      Boolean,
-    );
+    const full = firstWin && total === 50;
+    const badge = Array.from(
+      { length: 10 },
+      (_, i) => player.wins[10 * chapterIndex + i + 1],
+    ).every(Boolean);
     const next = nextLevel(player, id);
     const label = full
       ? 'All 50 built!'
-      : badge && id % 10 === 0
+      : badge && firstWin
         ? ranks[chapterIndex][0] + ' complete!'
         : level.name + ' built!';
     app.innerHTML = `<header>
@@ -212,18 +223,25 @@ export function startWorkshop({ app, state, player, level, save, go, pop }) {
         <canvas role="img" aria-label="${level.name}. Turn your toy with a drag or the arrows"></canvas>
         ${spinButtons()}
       </div>
-      <div class="win-detail paper">
-        ${art(['sky', 'clover', 'fern', 'chip'][id % 4 === 1 ? 0 : id % 4], 'winner')}
-        <div><h2>${full ? 'Master carpenter' : total + ' / 50 projects'}</h2>
-        <p>${full ? 'You built the whole valley, from a birdhouse to a treehouse.' : level.lesson}</p></div>
-      </div>
+      ${
+        full
+          ? `<button class="win-detail paper master-award" data-action="certificate">
+          ${art('chip', 'winner')}
+          <span>Master Carpenter<b>${icon('award')}My certificate</b></span>
+          ${icon('right')}
+        </button>`
+          : `<div class="win-detail paper">
+          ${art(['sky', 'clover', 'fern', 'chip'][id % 4 === 1 ? 0 : id % 4], 'winner')}
+          <div><h2>${total} / 50 projects</h2><p>${level.lesson}</p></div>
+        </div>`
+      }
       <div class="actions">
         ${button('work-again', 'Build again', 'restart')}
         ${action('work-collection', 'My Builds', '')}
         ${next ? action('open-level', 'Next level' + icon('next'), 'green', `data-id="${next}"`) : action('free', 'Free Build' + icon('next'))}
       </div>
     </div>`;
-    spinning = turntable($('.toy-view canvas'), m.parts, { color });
+    spinning = finishedToy($('.toy-view canvas'), id, color);
     stop = () => spinning.destroy();
     if (state.narrator) readAloud(label + ' ' + level.lesson);
     for (let i = 0; i < 3; i++)
@@ -232,6 +250,8 @@ export function startWorkshop({ app, state, player, level, save, go, pop }) {
   }
   mount();
   return {
+    snapshot: () => spinning?.snapshot(),
+    pause: () => spinning?.pause(),
     action(act, el, event) {
       switch (act) {
         case 'work-exit':

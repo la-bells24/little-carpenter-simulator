@@ -49,7 +49,10 @@ export function sand({ step, w, stage, hinted, check, message, toolImg }) {
   function update() {
     cells.forEach((btn, i) => {
       btn.classList.toggle('smooth', w.done.includes(i));
-      btn.classList.toggle('suggest', hinted() && i === cells.findIndex((_, k) => !w.done.includes(k)));
+      btn.classList.toggle(
+        'suggest',
+        hinted() && i === cells.findIndex((_, k) => !w.done.includes(k)),
+      );
       btn.setAttribute('aria-pressed', String(w.done.includes(i)));
     });
     message('Sand the board.', w.done.length + ' of ' + cells.length + ' patches smooth.');
@@ -173,13 +176,17 @@ export function measure({ stage, step, w, level, message, miss, hinted, check, s
   update();
   return {
     hint,
+    read: () =>
+      (question || 'Cut a ' + length + ' cm ' + part + '.') + ' Start at ' + start + ' cm.',
     guide: update,
     action(act) {
       if (act === 'work-length-minus') move(w.value - inc);
       if (act === 'work-length-plus') move(w.value + inc);
       if (act !== 'work-saw') return;
       if (w.value !== mark)
-        return miss('That piece is too ' + (w.value < mark ? 'short. Move right.' : 'long. Move left.'));
+        return miss(
+          'That piece is too ' + (w.value < mark ? 'short. Move right.' : 'long. Move left.'),
+        );
       w.strokes++;
       fx('saw');
       const [x, y] = point(line);
@@ -230,7 +237,10 @@ export function drill({ stage, step, w, message, hinted, miss, check, tool }) {
       const code = btn.dataset.code,
         done = w.done.includes(code);
       btn.classList.toggle('drilled', done);
-      btn.classList.toggle('guide-hole', !done && codes.includes(code) && (hinted() || step.cols <= 4));
+      btn.classList.toggle(
+        'guide-hole',
+        !done && codes.includes(code) && (hinted() || step.cols <= 4),
+      );
       btn.setAttribute('aria-pressed', String(done));
     });
     message(
@@ -245,6 +255,7 @@ export function drill({ stage, step, w, message, hinted, miss, check, tool }) {
   update();
   return {
     hint,
+    read: () => 'The plan shows ' + step.holes.join(', ') + '.',
     guide: update,
     action(act, el) {
       if (act !== 'work-drill') return;
@@ -329,18 +340,22 @@ export function angle({ stage, step, w, message, hinted, check, miss, save }) {
     if (Math.hypot(x, y) > 32) set((Math.atan2(x, y) * 180) / Math.PI);
   });
   target.onkeydown = (e) => {
-    if (e.key.startsWith('Arrow')) set(w.value + (['ArrowRight', 'ArrowDown'].includes(e.key) ? 5 : -5));
+    if (e.key.startsWith('Arrow'))
+      set(w.value + (['ArrowRight', 'ArrowDown'].includes(e.key) ? 5 : -5));
   };
   update();
   return {
     hint: () => reason || 'Point to ' + degrees + '°. Each short mark is 5°.',
+    read: () => question || 'Cut at ' + degrees + '°.',
     guide: update,
     action(act) {
       if (act === 'work-angle-minus') set(w.value - 5);
       if (act === 'work-angle-plus') set(w.value + 5);
       if (act !== 'work-cut') return;
       if (w.value !== degrees)
-        return miss(w.value < degrees ? 'Too small. Turn toward 90°.' : 'Too large. Turn toward 0°.');
+        return miss(
+          w.value < degrees ? 'Too small. Turn toward 90°.' : 'Too large. Turn toward 0°.',
+        );
       fx('saw');
       check();
     },
@@ -373,14 +388,17 @@ export function joint({ stage, step, w, message, miss, check, save, hinted }) {
   }
   update();
   return {
-    hint: () => 'Set From top to ' + pos + ' and Width to ' + width + '. The tab will fill the slot.',
+    hint: () =>
+      'Set From top to ' + pos + ' and Width to ' + width + '. The tab will fill the slot.',
     guide: update,
     action(act) {
       if (act === 'work-join') {
-        if (w.pos !== pos) return miss('Move the tab ' + (w.pos < pos ? 'down with +.' : 'up with −.'));
+        if (w.pos !== pos)
+          return miss('Move the tab ' + (w.pos < pos ? 'down with +.' : 'up with −.'));
         if (w.width !== width)
           return miss(
-            'The tab is too ' + (w.width < width ? 'narrow. Add width.' : 'wide. Reduce the width.'),
+            'The tab is too ' +
+              (w.width < width ? 'narrow. Add width.' : 'wide. Reduce the width.'),
           );
         joint.classList.add('joined');
         fx('fit');
@@ -406,9 +424,9 @@ export function brace({ step, w, stage, hinted, check, message, miss, save }) {
     const i = w.bars.findIndex((v, k) => !v || (direction && v !== braceDirection(step, k)));
     return i < 0 ? [] : pairs(i, braceDirection(step, i) || 'up');
   }
-  const target = range(bays).map((i) => (braceDirection(step, i) === 'up' ? '╱' : '╲'));
+  const target = range(bays).map((i) => braceDirection(step, i));
   const title = direction
-    ? `<span aria-label="Brace pattern" class="pattern">${target.map((v) => `<i>${v}</i>`).join('')}</span>`
+    ? `<span role="img" aria-label="Brace pattern, ${target.join(', ')}" class="pattern">${target.map((v) => `<i class="${v}"></i>`).join('')}</span>`
     : 'Make triangles';
   stage.innerHTML =
     label(
@@ -486,12 +504,17 @@ export function brace({ step, w, stage, hinted, check, message, miss, save }) {
   };
   frame.onpointerup = (e) => {
     const hit = document.elementFromPoint(e.clientX, e.clientY)?.closest('.bolt');
-    if (hit && w.pick !== -1 && hit.dataset.bolt !== frame.dataset.start) connect(+hit.dataset.bolt);
+    if (hit && w.pick !== -1 && hit.dataset.bolt !== frame.dataset.start)
+      connect(+hit.dataset.bolt);
     delete frame.dataset.start;
   };
   update();
   return {
     resize: bars,
+    read: () =>
+      direction
+        ? 'From left to right, the braces slope ' + target.join(', ') + '.'
+        : 'Make triangles.',
     guide: update,
     hint: () => {
       const p = need();
@@ -558,12 +581,20 @@ export function plan({ stage, w, step, hinted, message, save, feedback, miss, ch
     $('.cut-tray').innerHTML =
       button('work-unpack', 'Undo', 'undo') +
       `<div class="available-cuts">${cuts.map((v, i) => `<button class="chunk ${i === target ? 'suggest' : ''}" aria-label="${v} cm" data-action="work-piece" data-cut="${i}" ${w.slots[i] !== -1 ? 'disabled' : ''}>${v}</button>`).join('')}</div>`;
-    message('Plan your cuts.', 'Pick a board, then a length in cm. Tap a placed piece to take it back.');
+    message(
+      'Plan your cuts.',
+      'Pick a board, then a length in cm. Tap a placed piece to take it back.',
+    );
   }
   update();
   return {
     guide: update,
     hint: () => hintText,
+    read: () =>
+      'Fit all the pieces. ' +
+      (kerf
+        ? 'Allow ' + kerf + ' cm for the saw between pieces.'
+        : 'Use the whole length of each board.'),
     action(act, el, e) {
       const i = +el.dataset.cut;
       if (act === 'work-board') {
