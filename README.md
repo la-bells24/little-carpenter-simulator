@@ -1,0 +1,51 @@
+# Little Carpenter
+
+[Play Little Carpenter](https://la-bells24.github.io/little-carpenter-simulator/) · [Choose a level](https://la-bells24.github.io/little-carpenter-simulator/#levels/0) · [Free Build](https://la-bells24.github.io/little-carpenter-simulator/#free)
+
+![Chip the beaver with his birdhouse](assets/cover.jpg)
+
+Help Chip make 50 wooden projects. Start with a birdhouse, take on a Ferris wheel and finish with a treehouse. Each project is a 3D toy you can turn, paint and keep on your shelf.
+
+## How to play
+
+**Play** takes you to your next project. **Levels** lets you start anywhere. The light bulb gives you a hint. Tap the little speaker by the instructions to hear them where your browser has a voice.
+
+| Group | What you'll do | Try a project |
+| --- | --- | --- |
+| 1–10 · Novice | Tap nails, fit pieces and sand rough patches. | [Birdhouse](https://la-bells24.github.io/little-carpenter-simulator/#level/1) |
+| 11–20 · Apprentice | Use a ruler and set the angle of a cut. | [Toy airplane](https://la-bells24.github.io/little-carpenter-simulator/#level/12) |
+| 21–30 · Carpenter | Plan pieces from whole boards and brace frames. | [Footbridge](https://la-bells24.github.io/little-carpenter-simulator/#level/24) |
+| 31–40 · Expert | Work in half centimeters and mirror drilling patterns. | [Windmill](https://la-bells24.github.io/little-carpenter-simulator/#level/40) |
+| 41–50 · Master | Budget for wood lost to the saw and solve multi-step plans. | [Grand treehouse](https://la-bells24.github.io/little-carpenter-simulator/#level/50) |
+
+There are 321 steps in total. Get one star for finishing, one for avoiding mistakes and one for working without a hint. Try again as often as you like. Your best score stays. There are no timers or purchases.
+
+**My Builds** holds your finished toys. Drag to look around a model, use the arrows to turn it or save a picture to your device.
+
+**Free Build** lets you invent your own toys with eight kinds of blocks and ten finishes. Start from a clear board or choose a cottage, truck or castle with the **+** button. Tap the board to place a part. A wide piece spans three squares, centered where you tap. Tap a piece to build higher. Choose the eraser to remove a piece. Save up to 12 designs per player.
+
+On a keyboard, use Tab to move between controls. Press Enter or Space to use them. Arrow keys move the pencil and angle pointer, turn finished toys or choose squares on the Free Build board. Enter adds a block and Delete removes one. Esc closes a menu or goes home.
+
+## For families
+
+- Choose the player picture for up to six separate profiles. Pick a nickname. Profiles, stars, work in progress and designs stay in this browser. Clearing site data removes them. Private browsing may discard them when the window closes.
+- After the first online visit finishes caching the game, you can play offline in browsers that support service workers. Read-aloud depends on your device's voices. Tool sounds and motion can be turned down in Settings.
+- This is a pretend workshop. Ask an adult to help with real tools. Dimensions, cut allowances and connections are simplified for the puzzles. These toys are not construction plans.
+
+## Run and test
+
+GitHub Pages serves the root of `main`. The game uses local modules, fonts and art. There is no runtime package installation or build step.
+
+Run `npm start` with Python 3 installed and visit [the local game](http://127.0.0.1:4180/). Use `?offline=1` to enable the service worker on localhost.
+
+1. Use Node 22 or newer. Run `npm test` to verify the models, cut lists, answers, progress rules and offline file list.
+2. Install browser test tools with `npm ci` and `npx playwright install chromium`. You can set `CHROMIUM_PATH` to an existing Chromium executable.
+3. Run `npm run test:browser`. The tests start their own temporary server under the GitHub Pages subpath. Set `URL` to a published URL ending in a slash to test it instead.
+4. For a phone playthrough, run `SIZE=390x844 TOUCH=1 node tests/play.js`. Set `FIRST` and `LAST` to test a range.
+5. After changing runtime files, run `npm run cache` and commit the updated `offline-files.js` with your changes.
+
+## Inside the workshop
+
+The [project plans](src/levels.js) and [3D models](src/models.js) share named parts. The [renderer](src/render.js) draws the wooden pieces, lighting, contact shadows and picking map on a canvas. It works without WebGL. The [puzzles](src/puzzles.js) include a packing solver that can find a next move or spot a dead end with the player's current pieces.
+
+The scene art, title and icons were created for this project with the built-in image generator. See the [art sources and prompts](assets/art-sources.json). The models are made from code. [Fredoka](assets/fonts/fredoka-OFL.txt) and [Nunito](assets/fonts/nunito-OFL.txt) are bundled under the SIL Open Font License.

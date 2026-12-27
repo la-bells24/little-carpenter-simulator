@@ -1,0 +1,95 @@
+// Short, non-musical tool effects made on the device.
+let ctx,
+  enabled = true;
+export function soundOn(value) {
+  enabled = value;
+  if (!enabled) hush();
+}
+export function wakeSound() {
+  if (!enabled) return;
+  try {
+    const C = window.AudioContext || window.webkitAudioContext;
+    if (C && !ctx) ctx = new C();
+    if (ctx?.state === 'suspended') ctx.resume().catch(() => {});
+  } catch {
+    /* The visual feedback works without an audio device. */
+  }
+}
+function hit(f, duration, volume, delay = 0, to = f) {
+  const start = ctx.currentTime + delay;
+  const gain = ctx.createGain();
+  let src;
+  if (f) {
+    src = ctx.createOscillator();
+    src.frequency.setValueAtTime(f, start);
+    src.frequency.exponentialRampToValueAtTime(to, start + duration);
+    src.connect(gain);
+  } else {
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = to || 1200;
+    const buf = ctx.createBuffer(1, Math.ceil(duration * ctx.sampleRate), ctx.sampleRate);
+    const ch = buf.getChannelData(0);
+    for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1;
+    src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.connect(filter);
+    filter.connect(gain);
+  }
+  gain.connect(ctx.destination);
+  gain.gain.setValueAtTime(0.00001, start);
+  gain.gain.exponentialRampToValueAtTime(volume, start + 0.004);
+  gain.gain.exponentialRampToValueAtTime(0.00001, start + duration);
+  src.start(start);
+  src.stop(start + duration);
+}
+export function fx(name = 'click') {
+  if (!enabled || !ctx) return;
+  switch (name) {
+    case 'hammer':
+      hit(0, 0.14, 0.64, 0, 1750);
+      hit(188, 0.28, 0.35, 0, 93);
+      hit(510, 0.15, 0.13, 0, 430);
+      break;
+    case 'saw':
+      hit(0, 0.4, 0.45, 0, 2500);
+      hit(0, 0.25, 0.25, 0.1, 610);
+      break;
+    case 'drill':
+      hit(170, 0.4, 0.18, 0, 1040);
+      hit(0, 0.38, 0.25);
+      break;
+    case 'paint':
+      hit(0, 0.29, 0.25, 0, 2250);
+      hit(580, 0.12, 0.14, 0, 165);
+      break;
+    case 'fit':
+      hit(0, 0.1, 0.24);
+      hit(288, 0.17, 0.25, 0, 152);
+      hit(510, 0.1, 0.12, 0.08, 370);
+      break;
+    case 'oops':
+      hit(285, 0.24, 0.13, 0, 145);
+      break;
+    case 'yay':
+      for (let i = 0; i < 12; i++) hit(1000 + Math.random() * 1800, 0.13, 0.028, i * 0.04, 3600);
+      hit(0, 0.45, 0.08);
+      break;
+    default:
+      hit(670, 0.105, 0.1, 0, 320);
+  }
+}
+export function hush() {
+  window.speechSynthesis?.cancel();
+}
+export function readAloud(text) {
+  if (!enabled || !window.speechSynthesis) return false;
+  hush();
+  const speech = new SpeechSynthesisUtterance(text);
+  speech.lang = 'en-US';
+  speech.rate = 0.9;
+  const voice = speechSynthesis.getVoices().find((v) => v.lang.startsWith('en') && v.localService);
+  if (voice) speech.voice = voice;
+  speechSynthesis.speak(speech);
+  return true;
+}

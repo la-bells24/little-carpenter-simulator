@@ -1,0 +1,10 @@
+{
+  "name": "Little Carpenter",
+  "short_name": "Carpenter",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#59c7f7",
+  "background_color": "#59c7f7",
+  "icons": [{ "src": "./assets/icon.png", "type": "image/png", "sizes": "512x512" }]
+}

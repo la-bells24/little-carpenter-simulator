@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#59c7f7" />
+    <meta
+      name="description"
+      content="Build a birdhouse, a windmill and a whole treehouse with Chip the beaver. Try 50 hands-on woodworking levels or invent your own 3D wooden toys."
+    />
+    <meta property="og:title" content="Little Carpenter" />
+    <meta
+      property="og:description"
+      content="50 playful woodworking projects and a free-build workshop for kids."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://la-bells24.github.io/little-carpenter-simulator/" />
+    <meta
+      property="og:image"
+      content="https://la-bells24.github.io/little-carpenter-simulator/assets/cover.jpg"
+    />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Little Carpenter" />
+    <title>Little Carpenter</title>
+    <link rel="icon" href="./assets/icon.png" />
+    <link rel="apple-touch-icon" href="./assets/icon.png" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="preload" as="image" href="./assets/hero.webp" media="(min-aspect-ratio: 11/10)" />
+    <link rel="preload" as="image" href="./assets/mobile.webp" media="(max-aspect-ratio: 11/10)" />
+    <link rel="preload" as="image" href="./assets/logo.webp" />
+    <link rel="preload" as="font" type="font/woff2" href="./assets/fonts/fredoka.woff2" crossorigin />
+    <link rel="stylesheet" href="./src/style.css" />
+    <script type="module" src="./src/main.js"></script>
+  </head>
+  <body>
+    <main id="app" tabindex="-1" aria-label="Little Carpenter">
+      <noscript>Turn on JavaScript to open Chip’s workshop.</noscript>
+    </main>
+    <dialog id="panel" aria-labelledby="panel-title"></dialog>
+    <div id="notice" role="status" aria-atomic="true"></div>
+    <div id="effects" aria-hidden="true"></div>
+  </body>
+</html>
