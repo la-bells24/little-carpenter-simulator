@@ -70,7 +70,7 @@ export function turntable(canvas, parts, options = {}) {
     framePoints,
     layer;
   const paint = (fast = false) => {
-    if (canvas.isConnected)
+    if (canvas.isConnected && !options.hidden?.())
       draw(canvas, shown, {
         ...options,
         frame: parts,
@@ -83,6 +83,7 @@ export function turntable(canvas, parts, options = {}) {
       });
   };
   function turn(dx, dy = 0, fast = false) {
+    if (dx || dy) options.onTurn?.();
     yaw += dx;
     pitch = clamp(pitch + dy, -0.62, 1.24);
     if (raf) cancelAnimationFrame(raf);
@@ -150,21 +151,30 @@ export function turntable(canvas, parts, options = {}) {
 }
 
 // Save a picture locally. No upload, account or sharing service is involved.
-export function postcard(parts, color, name, view = {}) {
+export async function postcard(parts, color, name, view = {}) {
   const out = document.createElement('canvas');
   out.width = 1200;
   out.height = 1000;
   const ctx = out.getContext('2d');
+  const bench = new Image();
+  bench.src = './assets/bench.webp';
+  ctx.fillStyle = '#16362c';
+  ctx.fillRect(0, 0, 1200, 1000);
+  await Promise.allSettled([bench.decode(), document.fonts.load('400 70px Maker')]);
+  if (bench.naturalWidth) {
+    const w = bench.naturalHeight * 1.2;
+    ctx.drawImage(bench, (bench.naturalWidth - w) / 2, 0, w, bench.naturalHeight, 0, 0, 1200, 1000);
+  }
   const bg = ctx.createLinearGradient(0, 0, 0, 1000);
-  bg.addColorStop(0, '#7bdcfc');
-  bg.addColorStop(0.74, '#e4faff');
-  bg.addColorStop(0.741, '#ffe8ad');
-  bg.addColorStop(1, '#ffc979');
+  bg.addColorStop(0, '#0c211be6');
+  bg.addColorStop(0.23, '#0c211b33');
+  bg.addColorStop(0.68, '#0c211b00');
+  bg.addColorStop(1, '#1e120dd9');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, 1200, 1000);
   ctx.save();
   ctx.filter = 'blur(23px)';
-  ctx.fillStyle = '#852c0f46';
+  ctx.fillStyle = '#28130488';
   ctx.beginPath();
   ctx.ellipse(600, 823, 303, 33, 0, 0, 7);
   ctx.fill();
@@ -175,11 +185,12 @@ export function postcard(parts, color, name, view = {}) {
   draw(canvas, parts, { color, yaw: view.yaw, pitch: view.pitch, max: 1800, fill: 0.94 });
   ctx.drawImage(canvas, 80, 105, 1040, 755);
   canvas.remove();
-  ctx.fillStyle = '#56260d';
+  ctx.fillStyle = '#fff4db';
   ctx.textAlign = 'center';
-  ctx.font = '650 70px Fredoka, sans-serif';
+  ctx.font = '400 70px Maker, Georgia, serif';
   ctx.fillText(name, 600, 96, 1100);
-  ctx.font = '600 44px Fredoka, sans-serif';
+  ctx.fillStyle = '#ffdcaa';
+  ctx.font = '400 48px Maker, Georgia, serif';
   ctx.fillText('Little Carpenter', 600, 948);
   savePicture(
     out,

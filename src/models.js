@@ -145,18 +145,53 @@ export function model(id) {
     B(0, y - h / 2 + 0.11, z - 0.02, w - 0.23, 0.13, d - 0.29, 'oak');
   }
   switch (id) {
-    case 1: // The house from the title screen
-      B(0, 0.14, 0, 3.5, 0.28, 2.95, 'oak');
-      plankWall(0, 0.855, 0, 2.9, 1.17, 2.33, 3);
-      plankWall(0, 2.025, -0.87, 1.08, 1.17, 0.59, 3, 'dark');
-      pair((s) => plankWall(0.995 * s, 2.025, 0, 0.91, 1.17, 2.33, 3));
-      four((a, b) => B(1.39 * a, 1.44, 1.145 * b, 0.18, 2.34, 0.19, 'oak'));
-      T(0, 3.18, 0, 2.9, 1.14, 2.33, 'pine');
-      kit.add('ring', 0, 2.03, 1.21, 1.51, 1.51, 0.26, 'oak');
-      G('Perch', () => C(0, 1.07, 1.54, 0.14, 0.79, 'oak'));
-      G('Roof', () => peaked(0, 2.64, 0, 2.91, 2.51, 1.15, 'paint', 0.37, 0.24));
-      screws([-1.1, 0.62, 1.2], [1.1, 0.62, 1.2]);
+    case 1: {
+      // Pine birdhouse, with an open entrance for Sky
+      B(0, 0.135, 0, 3.14, 0.27, 2.63, 'pine', null, 0.035);
+      kit.add('gable', 0, 2.065, 1.11, 2.9, 3.59, 0.2, 'pine', null, { hole: 0.55, rise: 1.3 });
+      pair((s) => B(s * 1.35, 1.415, -0.005, 0.2, 2.29, 2.03, 'pine', null, 0.018));
+      B(0, 1.415, -1.115, 2.9, 2.29, 0.19, 'pine', null, 0.018);
+      T(0, 3.21, -1.115, 2.9, 1.3, 0.19, 'pine');
+      // The inside of the box is in shade.
+      B(0, 1.43, -1.01, 2.51, 2.29, 0.04, 'dark');
+      pair((s) => B(s * 1.244, 1.42, 0, 0.025, 2.28, 2.024, 'dark'));
+      B(0, 0.28, 0, 2.5, 0.026, 2.02, 'dark');
+      G('Perch', () => C(0, 1.07, 1.62, 0.14, 0.85, 'pine'));
+      const slope = Math.atan2(1.3, 1.45);
+      const c = Math.cos(slope),
+        s = Math.sin(slope);
+      G('Roof', () =>
+        pair((side) => {
+          // Each shingle overlaps the one below. Its two pins sit flush.
+          for (let row = 0; row < 4; row++) {
+            const run = 0.316 + row * 0.607;
+            const lift = 0.14 - row * 0.016;
+            const x = side * (run * c + lift * s),
+              y = 3.86 - run * s + lift * c;
+            B(x, y, 0, 0.668, 0.228, 3.04, 'paint', -side * slope, 0.029);
+            pair((end) =>
+              C(
+                x + side * (0.12 * s + 0.11 * c),
+                y + 0.12 * c - 0.11 * s,
+                end * 1.265,
+                0.036,
+                0.018,
+                'brass',
+                [-Math.PI / 2, 0, -side * slope],
+              ),
+            );
+          }
+        }),
+      );
+      // The short ridge board covers the seam at the apex.
+      G('Roof', () => B(0, 3.938, 0, 0.24, 0.23, 3.033, 'paint', Math.PI / 4, 0.018));
+      pair((side) => {
+        const at = [side * 1.205, 0.54, 1.223];
+        studs.push(at);
+        G('Fasteners', () => C(...at, 0.084, 0.046, 'brass'));
+      });
       break;
+    }
     case 2:
       B(0, 0.94, 0, 4.65, 0.78, 1.9, 'paint', null, 0.32);
       B(-0.35, 1.57, 0, 2.49, 0.86, 1.72, 'paint', null, 0.25);

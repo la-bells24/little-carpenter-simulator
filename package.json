@@ -7,7 +7,7 @@
   "scripts": {
     "start": "python3 -m http.server 4180 --bind 127.0.0.1",
     "test": "node scripts/offline.js --check && node --test tests/*.test.js",
-    "test:browser": "node tests/play.js && node tests/controls.js && node tests/resume.js && node tests/playtime.js && node tests/story.js && node tests/practice.js && node tests/offline.js",
+    "test:browser": "node tests/play.js && node tests/workshop.js && node tests/controls.js && node tests/resume.js && node tests/playtime.js && node tests/story.js && node tests/practice.js && node tests/offline.js",
     "cache": "node scripts/offline.js"
   },
   "devDependencies": {

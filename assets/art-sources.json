@@ -5,59 +5,87 @@
       "files": [
         "hero.webp"
       ],
-      "prompt": "Use case: illustration-story. Asset type: full-bleed landscape 16:9 background art with hero for the title screen of an original children's woodworking game. Draw a premium animated feature-quality illustration, delightful, sunny and exuberant, very high craftsmanship and exceptional visual clarity, soft sculpted 3D, big approachable shapes, hand-painted detail, believable tactile textures, luminous saturated rich color. A single adorable, big, cheerful young chestnut BEAVER carpenter with soft groomed fur, round little ears, chunky curled forelock, light honey muzzle and cheeks, two cute front teeth, large glossy warm black-brown expressive eyes with highlights, very happy wide open smile looking right at the viewer. Wearing a bright turquoise teal work cap with a small golden acorn patch, yellow pencil tucked by one ear, sunny yellow short sleeve tee and denim bib overalls with brass buttons. Posing proudly behind a thick honey maple carpenter's workbench, one paw lifts a small chunky toy wooden mallet next to his head and the other rests on his finished very cute crafted pine birdhouse with bright coral red pitched wooden roof, round entrance hole and a small perch. One tiny happy sky-blue songbird perched on roof. A few curly golden wood shavings. Friendly bustling treehouse workshop, warm wooden beams and pegboard with a few neat oversized carpenter tools and shelves in soft focus at right; huge open arch window on left with luminous clear cyan blue sky, a faint puffy cloud or two and soft leafy green treetops and mountains along the low horizon, sunny leafy upper corners. Sunlight from upper left, beautiful warm rim light on fur, rich contact shadows, gentle depth of field.\nCRITICAL composition: widescreen horizontal 16:9, beaver head large at 70% across and 35% down the canvas with entire hat visible. Beaver, mallet, birdhouse and bird grouped entirely on the RIGHT HALF of canvas, birdhouse sits to his right as seen by viewer near x=85%, its base at y=76%. Entire LEFT 49% especially the middle left is NEGATIVE SPACE of plain sky through very wide window for a later title overlay. Wood workbench top runs edge to edge across BOTTOM 28% of image, plenty of CLEAR honey wood tabletop at bottom center for later menu. A red carpenter pencil and wooden ruler can frame bottom left edge. No lower characters. No text, NO LOGO, no writing, no signs, no letters, no UI, no buttons, no border or watermark. Beautiful clean appealing key art."
-    },
-    {
-      "files": [
-        "logo.webp"
-      ],
-      "prompt": "Use case: logo-brand. Transparent background cutout of a spectacular, super legible, charming polished 3D wordmark for an original children's carpentry game. EXACT text in two tiers: \"Little\" on the top line in bright creamy white dimensional type, and \"Carpenter\" on the bottom line in luminous golden yellow sunflower-to-orange gradient type, capital first letter and lowercase friendly lettering in each word. The two lines form a tightly stacked, very chunky, playful bouncy title. Extra fat, rounded soft letter shapes, slightly jaunty, finely bevelled highlights, puffy premium casual game aesthetic. A thick shaped chocolate-brown walnut wood extrusion border hugging every letter, thin golden maple bevel on the wood, a couple of small steel screw heads inset in the wood, tiny dimensional green leaves sprouting behind Little. A golden yellow pencil tucked diagonally beside Little, like an accent. Gloss and clean tactile finish, punchy contrast. Wider than tall, ratio of wordmark 1.7:1. Front view. Fill frame, keep all edges fully visible. Only these two words, spell precisely L-i-t-t-l-e and C-a-r-p-e-n-t-e-r, read as \"Little Carpenter\". No other writing, no backdrop, no character, no large rectangular placard, no scenery, no watermark, nothing around the logo. Transparent background."
+      "brief": "Wide key art for Little Carpenter. A sunlit workshop with a dark juniper wall, shelves and hand tools, a large pine birdhouse with red roof boards on the right, a tiny carved teal beaver, curled shavings, a mallet, a ruler and a plan. Leave the upper left clear for the title and controls."
     },
     {
       "files": [
         "mobile.webp"
       ],
       "reference": "hero.webp",
-      "prompt": "Use case: compositing. Adapt this original illustrated title scene to a very TALL NARROW PORTRAIT 9:16 mobile game screen. Preserve identically the adorable smiling beaver face, teal cap, yellow pencil, outfit, waving wooden mallet, little red roof birdhouse and tiny blue bird, and same beautiful colorful dimensional rendering, materials, light and environment. Recompose vertically. Upper 37 percent must be clear bright blue sky visible through a very large arch, a few sunlit leaves framing the high corners and one distant soft cloud. All of the beaver from hat down is BELOW this upper space. The beaver and mallet and birdhouse form one tight centered cluster in the MIDDLE band of image from y=37% to y=69%. His eyes at y=51%, smiling at us. At his sides, framing forest trees and workshop beams. Extend the workbench towards the viewer: bottom 30% is empty, beautifully lit warm maple tabletop, a red pencil at the far left edge and 2 or 3 curls of sawdust to the right. Space for game controls later. Full bleed, tall portrait. No writing, title, letters, buttons or UI."
-    },
-    {
-      "files": [
-        "levels.webp",
-        "toolbox.webp",
-        "blocks.webp",
-        "chip.webp",
-        "star.webp",
-        "hint.webp",
-        "sky.webp",
-        "fern.webp",
-        "clover.webp"
-      ],
-      "reference": "hero.webp",
-      "prompt": "Use case: stylized-concept. A neat sprite atlas for a premium sunny 3D children's carpentry game, TRANSPARENT BACKGROUND, ultra polished, delightfully plump chunky colorful 3D toy icons, great soft studio lighting and ambient occlusion, high-end animated movie quality, expressive and simple, pop at small sizes. Square 1:1 sheet. Arrange EXACTLY NINE different cutout objects in a precise regular 3 COLUMN 3 ROW GRID, one icon per equal cell with CLEAR AIR GAPS between all icons, each centered, all fully visible. No lines between, no background or borders.\nTop left: a folded parchment treasure map of green islands, dotted trail and big red location pin. Top middle: an open bright red wooden toolbox packed with hammer, blue square and yellow ruler. Top right: a little stack of colorful wooden building blocks with red triangle roof, natural maple, teal arch, yellow cube.\nMiddle left: delighted smiling beaver head with teal carpenter cap matching reference character, head alone, facing us. Middle center: single glossy plump bright golden five-point star, no face. Middle right: a glowing round yellow idea lightbulb with three little glowing rays.\nBottom left: a small lovely blue and cream bird perched, with bright eyes. Bottom middle: adorable happy orange fox cub head with green neckerchief. Bottom right: adorable happy white bunny head with pink inner ears and purple bow. \nIcons have no bases, no badge, no border, no enclosing shapes and no letters or text of any kind. No extras. Gaps between rows and columns are clear. Use reference image for the charming style and character appearance only. Do NOT include the room or sky, each icon is isolated on transparency."
+      "brief": "Portrait title scene with the same pine birdhouse and carved beaver in the middle, a dark clear area above for the name and a workbench below for navigation."
     },
     {
       "files": [
         "bench.webp"
       ],
       "reference": "hero.webp",
-      "prompt": "Use case: illustration-story. Asset for children's carpentry game. Render a NEW background environment of the same sunlit treehouse workshop in the reference, viewed slightly from ABOVE, as if working at the workbench. Wide horizontal 16:9. NO CHARACTER or animal. A very large completely EMPTY smooth warm light honey maple wooden worktable top fills the entire BOTTOM 70 percent of the picture. This is a workspace for digital game pieces, so PRIORITIZE generous quiet negative space. The back horizontal edge of this tabletop spans the entire width, about 32% down from the top. Gentle soft wood grain and a few subtle seams, buttery golden color, smooth soft light. The tabletop center must be entirely empty and evenly lit. A curled wood shaving or two at the very far left and right edges only. In distant uppermost third only, a heavily out of focus, cozy wooden workshop with soft bokeh light, wooden window with bright blue sky and green summer trees in center, neat simple blurred shelves, a few hanging woodworking hand tools on a pegboard to right, a little potted plant and stacked books on left, warm sunlight from upper left. Broad shapes and charming, rich, toy-like premium animated feature movie 3D illustration with painterly texture as reference. No close objects, no character, NO beaver, no bird or birdhouse, no writing or text, no tools on table, no UI, no benches or furniture in foreground other than the single smooth empty maple countertop that extends beyond lower and side edges."
+      "brief": "The same workshop without the project. A wide, open wooden workbench with natural light from a window on the right. Leave the foreground empty for the 3D models."
     },
     {
       "files": [
-        "meadow.webp"
+        "mat.webp"
       ],
-      "prompt": "Use case: illustration-story. Asset type: clean empty landscape backdrop for a children's building game level selector, widescreen cinematic 16:9 landscape. Art direct like an exquisite sunny, vividly colored 3D animated film with crisp hand-painted detail and soft appealing chunky shapes. View over a broad, open gently rolling lush grassy light-green meadow in a beautiful miniature alpine woodland valley on a summer afternoon, seen from an elevated vantage point. In the distant background across the top third, a couple of cute little timber cottages with scarlet roofs, distant forested hills, bright snowy mountains on horizon, puffy white clouds in luminous blue sky. A sparkling turquoise stream and a wooden water wheel cottage hug the FAR RIGHT side. A little wooden cabin workshop with a teal roof on far left under a large tree. Foreground leafy branches on upper corners and dense bushes with daisies framing bottom corners. Center and lower middle are a huge single smooth grass meadow with a few patches of tiny flowers, A LARGE OPEN CLEARING, subtly sunlit and inviting. Most details on far left and right edges. The open empty land fills 75 percent. No path, no road, no game controls, no UI, no signs, no letters or writing, no text, no people or animals, no frames. Soft shadows, beautiful sunlight, enchanting art for kids."
+      "reference": "hero.webp",
+      "brief": "Top-down view of a large dark green gridded cutting mat in the same woodworking studio. A pencil, plan, brass markings and wood curls sit at the edges, leaving the mat clear for the level map and Free Build."
+    },
+    {
+      "files": [
+        "birdhouse-nails.webp"
+      ],
+      "reference": "hero.webp",
+      "brief": "Close-up of the unfinished pine birdhouse on the bench. Set two brass nails partway into the bottom corners of the front board. Place the hammer, teal beaver and shavings at the edges. Leave space on the left for the instructions."
+    },
+    {
+      "files": [
+        "birdhouse-paint.webp"
+      ],
+      "reference": "birdhouse-nails.webp",
+      "brief": "The same workshop with the two brass nails driven flush, cherry red paint on the roof, and a small paint tin and paintbrush at bottom right."
+    },
+    {
+      "files": [
+        "birdhouse-nails-tall.webp"
+      ],
+      "reference": "birdhouse-nails.webp",
+      "brief": "Portrait nailing scene with the unpainted birdhouse and exposed brass nail heads centered above the space for touch controls."
+    },
+    {
+      "files": [
+        "birdhouse-paint-tall.webp"
+      ],
+      "reference": "birdhouse-paint.webp",
+      "brief": "Portrait painting scene with the cherry red roof, flush nails, red paint tin and brush over the space for touch controls."
+    },
+    {
+      "files": [
+        "pine.webp"
+      ],
+      "brief": "Square material sample of warm, unfinished pine with fine horizontal grain and a small knot. Straight overhead view in even light."
+    },
+    {
+      "files": [
+        "chip.webp",
+        "sky.webp",
+        "fern.webp",
+        "clover.webp"
+      ],
+      "reference": "hero.webp",
+      "prompt": "Use case: game-art. Create one square transparent sprite sheet containing exactly FOUR separate full-body wooden animal tokens, each an isolated detailed real product photograph of a small handcrafted wooden toy. Match the hand-carved little teal beaver at the bottom right of the reference. It is important to show subtle visible fine wood grain, matte milk paint, little carved facets and beautifully handcrafted solid wooden details. The figurines are friendly charming woodland animals, simple shapes, small round glossy black bead eyes with one tiny catchlight, tiny noses, gentle woodcarving marks and softly rounded edges. Distinct broad silhouettes, legible at a small size. Balanced studio lighting from upper left, photorealistic, softly lit, sharp focus. All four toys are equally prominent. Precisely a 2 by 2 grid, no cell borders, all four cutouts fully contained with at least 8 percent breathing space in their own quadrant, no overlap, transparent gaps at the center lines. Each figurine centered in its quadrant. Top left: a deep juniper teal carved wood beaver, in three-quarter view turned right, small rounded ears, little tan snout, tiny paws, large crosshatched flat paddle tail resting on the ground extending left. Top right: a pretty little bluebird in three-quarter view turned left, sky-blue carved wood body and wings, warm cream wooden belly, little honey beak, two tiny wooden feet, short tail. Bottom left: a small sitting burnt-orange carved wood fox turned 3/4 right with cream chest and big pointed ears and warm white tip on the curling tail. Bottom right: a small sitting cream white carved wooden rabbit turned left with long ears, rose ear insets, softly blushed cheeks and tiny round tail. Each entire animal must be visible. They are wooden objects, no fur. Do not depict any scenery, house, workbench or backdrop from the reference. No labels or lettering, no border, no stands, no contact shadows on background, no clutter. Alpha transparency."
     },
     {
       "files": [
         "hammer.webp",
-        "drill.webp",
-        "brush.webp",
-        "saw.webp",
         "sander.webp",
-        "pencil.webp"
+        "brush.webp",
+        "pencil.webp",
+        "saw.webp",
+        "drill.webp",
+        "blocks.webp",
+        "toolbox.webp",
+        "book.webp"
       ],
-      "prompt": "Use case: stylized-concept. A game sprite atlas with EXACTLY SIX professional toy-like carpenter tools, entirely on a TRANSPARENT BACKGROUND. WIDE landscape 3:2 sheet. In TWO perfectly aligned ROWS of THREE items each, at the centers of six equal square cells. Each tool entirely visible, generous clear space around, separated by fully transparent gutters. Simple single freestanding object per cell, same scale, no frames, no tile backgrounds, no letters, numbers or writing, no words. Premium, appealing chunky glossy rendered soft 3D objects for a kids' animated game, warm wood, metal and bright pops of color, detailed and readable at small size. \nTop row LEFT: a single small carpenter's claw hammer, round steel striking face to the LEFT, head upper left, wooden handle with red grip diagonally down to the right. Top row CENTER: one yellow and black chunky toy cordless drill with drill bit pointed down to the left. Top row RIGHT: a single painter's flat wooden paintbrush angled with the handle at top right and turquoise paint on the bristles at lower left. \nBottom row LEFT: a little hand saw, red oval loop handle up at right, shiny silver toothed blade angled to lower left. Bottom row CENTER: a sanding block with a curved wooden grip on top of a short rectangular tan wood block with dark amber gritty sandpaper underneath. Bottom row RIGHT: one classic bright yellow marking pencil sharpened, diagonally upward, sharp point at lower left, red eraser on upper right end. \nThe 6 separate icons each fit cleanly in their own thirds horizontally and halves vertically, and they DO NOT TOUCH. No drop shadows on backdrop, no extra objects."
+      "reference": "hero.webp",
+      "prompt": "Use case: game-art. One TRANSPARENT PNG sprite sheet of nine useful inventory icons from a beautiful woodworking workshop game, matching the real wood, brass and fine detailed product photography of this workshop scene. Entire sheet is a square, with a precise regular grid of THREE COLUMNS and THREE ROWS. Arrange exactly one full isolated photorealistic miniature per cell. Transparent background only and wide transparent air gaps centered on all grid lines. Each object is carefully centered in its own square third of the frame, covers AT MOST 82% of that cell's width or height, comfortably visible. Do not draw gridlines, labels or cell backgrounds. Everything is beautiful real numbered-free woodworking equipment made with honest materials: polished aged oak and walnut with a delicate visible grain, brass rivets and fasteners, steel working surfaces, a little dark juniper green and brick red paint. Soft natural studio light from upper left, soft relief, tangible, sharp focus, simple, bold silhouettes for small icons. No bright plastic. NO environment or people or drop shadows, no text or logos. Top left: traditional carpenter's claw hammer with brushed iron head at upper left, round hitting face pointing lower left, honey-colored wooden handle extending down to lower right with a burnt orange painted tip. Top middle: a rectangular hand-held wood sanding block wrapped with reddish brown sandpaper and a raised arched chunky wooden top grip. Top right: wide flat paintbrush, bristle tips dipped in red paint pointing lower left, silver metal ferrule and wooden handle pointing upper right. Middle left: one sharpened red carpenter pencil with exposed wood and graphite point at bottom left, pencil body diagonal up to upper right. Middle center: a neat little vintage carpenter hand saw, light steel toothed blade running from the bottom left to a walnut and brass pistol grip handle at the upper right. Middle right: small deep juniper green and black portable cordless power drill with a fine twist drill bit pointing down left. Bottom left: a group of three little wooden toy blocks together, red triangle on top, maple cube and teal arched block. Bottom middle: a wooden handle red toolbox with dovetail joints filled with a few hand tools sticking from it. Bottom right: a slim hardback forest green storybook with a tiny red roof birdhouse inlay on front, viewed from an angle with cream page edges, brass corners and a short red ribbon bookmark. Exactly nine isolated objects, no letters, no watermark, no backgrounds. Leave horizontal and vertical gutters around all these objects."
     },
     {
       "files": [
@@ -68,25 +96,36 @@
         "story-5.webp",
         "story-6.webp"
       ],
-      "reference": [
-        "hero.webp",
-        "chip.webp",
-        "sky.webp",
-        "fern.webp",
-        "clover.webp"
-      ],
+      "reference": "Original story characters from the first release",
       "prompt": "Use case: illustration-story. One original high-resolution illustrated storybook STANDARD SIX PANEL CONTACT SHEET, for the children's game Little Carpenter. Single square image with a precise grid of TWO COLUMNS and THREE ROWS of panels (each panel has a wide 3:2 landscape shape). This is a single game asset. Each cell is exactly the same size, full bleed with straight boundaries at x=50%, y=33.33% and y=66.67%. No borders, margins, gutters, speech bubbles, lettering, numerals, title, UI, or watermark anywhere. Six different scenic, story-rich compositions in a richly sculpted, saturated, luminous 3D feature-animation picture book style with hand groomed fur, warm light, saturated rich colors, soft depth of field, tactile wooden toys. Keep all main elements clearly within each image with a bit of breathing room. Use the provided references only to keep character designs completely consistent. Reference 1 is Chip the beaver (teal baseball cap with acorn patch, yellow shirt, blue overalls) and his tiny blue bird friend Sky, and their little wooden birdhouse with a red roof. Reference 2 shows the two other friends, Fern a little orange fox with a green neckerchief and Clover a white bunny with a purple bow. They are original characters.\nTOP LEFT: Warm morning sunlight inside Chip’s workshop. Chip the beaver in teal hat and yellow shirt is concentrating on drawing a simple sketch of a birdhouse with his yellow pencil on a sheet of paper on the workbench. Sky the tiny blue bird leans in curiously. A little stack of golden planks is nearby.\nTOP RIGHT: In a sunny garden, Sky the blue bird looks out from the circular doorway of the red roof birdhouse set ON A LOW WOODEN STUMP. Little orange fox Fern leans in, gently trying to fit just the tip of his nose into the dark round opening, his nose is much too big. White bunny Clover is beside Fern laughing. Charming medium close-up.\nMIDDLE LEFT: Bright spring rain outdoors, seated together at their new little wooden picnic table, Chip and Clover and Fern are laughing as they shelter underneath a big rectangular wooden serving tray which Chip is holding upside down like an umbrella. Splashes, blue raindrops, tiny tea cups, playful humor.\nMIDDLE RIGHT: Wide landscape shot, sunny late afternoon after the rain, little wooden footbridge with braces over a clear sparkling stream. Chip and Fern, quite small and fully visible, are crossing the bridge carrying a single long wooden board between them. Sky flies overhead. Far bank is a lush meadow leading to one enormous beautiful old oak tree.\nBOTTOM LEFT: Golden sunlight. High on a charming toy-like wooden Ferris wheel with colorful gondolas, Chip in his cap and Clover the white bunny sit in an open red gondola looking to the side pointing at the big spreading fork in the branches of a leafy oak tree. A sweeping view of a magical green valley below. We see the characters and some of the Ferris wheel's rim and spokes close up.\nBOTTOM RIGHT: Glowing twilight finale. A magical wooden treehouse with red pitched roof, lit windows, railings, a little ladder and glowing light garlands sits in a big oak tree. Chip, Sky, Clover and Fern are sitting around a tea table on the treehouse porch. One small empty wooden chair facing the viewer is waiting at the front of their table. Medium wide welcoming composition, glowing fireflies, deep blue evening sky, warm golden interior. \nPrecisely TWO columns by THREE rows, one square sheet, six different rectangular story frames in total."
-    },
-    {
-      "files": [
-        "book.webp"
-      ],
-      "reference": "Game icon sheet containing levels.webp, toolbox.webp and blocks.webp",
-      "prompt": "Use case: stylized-concept. Transparent background game icon. An inviting, charming, chunky hardbound PICTURE STORYBOOK slightly tilted clockwise in 3/4 view, closed thick golden cream pages with an emerald-teal cover, honey gold corners, a short dangling red bookmark. A very legible playful miniature dimensional picture of a cozy honey wood birdhouse with a bright cherry-red roof, dark round doorway and little green leaves on the front cover. No typography, absolutely NO letters, words, symbols or text. Premium, saturated colorful 3D game inventory item, with soft, polished edges, hand painted material, warm studio lighting, specular highlights, rich contact shadowing inside the object. Reference image is a sprite sheet showing the rendering STYLE ONLY. Match the tactile look, warm light, proportions and simplicity of the top row of objects in the reference. Return a SINGLE icon of the book, centered and filling a square, a thin transparent gap on ALL edges, 100% of the book fully visible. Isolate on transparency. No other objects, no face or character, no panel or border around it, no ground plane, no background."
     }
   ],
   "derived": {
-    "icon.png": "chip.webp",
-    "cover.jpg": "Rendered title screen with hero.webp and logo.webp"
-  }
+    "icon.png": "Square framing of birdhouse-paint.webp",
+    "cover.jpg": "The title screen without controls, using hero.webp and DM Serif Display."
+  },
+  "legacy": [
+    {
+      "files": [
+        "logo.webp"
+      ],
+      "prompt": "Use case: logo-brand. Transparent background cutout of a spectacular, super legible, charming polished 3D wordmark for an original children's carpentry game. EXACT text in two tiers: \"Little\" on the top line in bright creamy white dimensional type, and \"Carpenter\" on the bottom line in luminous golden yellow sunflower-to-orange gradient type, capital first letter and lowercase friendly lettering in each word. The two lines form a tightly stacked, very chunky, playful bouncy title. Extra fat, rounded soft letter shapes, slightly jaunty, finely bevelled highlights, puffy premium casual game aesthetic. A thick shaped chocolate-brown walnut wood extrusion border hugging every letter, thin golden maple bevel on the wood, a couple of small steel screw heads inset in the wood, tiny dimensional green leaves sprouting behind Little. A golden yellow pencil tucked diagonally beside Little, like an accent. Gloss and clean tactile finish, punchy contrast. Wider than tall, ratio of wordmark 1.7:1. Front view. Fill frame, keep all edges fully visible. Only these two words, spell precisely L-i-t-t-l-e and C-a-r-p-e-n-t-e-r, read as \"Little Carpenter\". No other writing, no backdrop, no character, no large rectangular placard, no scenery, no watermark, nothing around the logo. Transparent background."
+    },
+    {
+      "files": [
+        "levels.webp",
+        "star.webp",
+        "hint.webp"
+      ],
+      "reference": "Original title illustration",
+      "prompt": "Use case: stylized-concept. A neat sprite atlas for a premium sunny 3D children's carpentry game, TRANSPARENT BACKGROUND, ultra polished, delightfully plump chunky colorful 3D toy icons, great soft studio lighting and ambient occlusion, high-end animated movie quality, expressive and simple, pop at small sizes. Square 1:1 sheet. Arrange EXACTLY NINE different cutout objects in a precise regular 3 COLUMN 3 ROW GRID, one icon per equal cell with CLEAR AIR GAPS between all icons, each centered, all fully visible. No lines between, no background or borders.\nTop left: a folded parchment treasure map of green islands, dotted trail and big red location pin. Top middle: an open bright red wooden toolbox packed with hammer, blue square and yellow ruler. Top right: a little stack of colorful wooden building blocks with red triangle roof, natural maple, teal arch, yellow cube.\nMiddle left: delighted smiling beaver head with teal carpenter cap matching reference character, head alone, facing us. Middle center: single glossy plump bright golden five-point star, no face. Middle right: a glowing round yellow idea lightbulb with three little glowing rays.\nBottom left: a small lovely blue and cream bird perched, with bright eyes. Bottom middle: adorable happy orange fox cub head with green neckerchief. Bottom right: adorable happy white bunny head with pink inner ears and purple bow. \nIcons have no bases, no badge, no border, no enclosing shapes and no letters or text of any kind. No extras. Gaps between rows and columns are clear. Use reference image for the charming style and character appearance only. Do NOT include the room or sky, each icon is isolated on transparency."
+    },
+    {
+      "files": [
+        "meadow.webp"
+      ],
+      "prompt": "Use case: illustration-story. Asset type: clean empty landscape backdrop for a children's building game level selector, widescreen cinematic 16:9 landscape. Art direct like an exquisite sunny, vividly colored 3D animated film with crisp hand-painted detail and soft appealing chunky shapes. View over a broad, open gently rolling lush grassy light-green meadow in a beautiful miniature alpine woodland valley on a summer afternoon, seen from an elevated vantage point. In the distant background across the top third, a couple of cute little timber cottages with scarlet roofs, distant forested hills, bright snowy mountains on horizon, puffy white clouds in luminous blue sky. A sparkling turquoise stream and a wooden water wheel cottage hug the FAR RIGHT side. A little wooden cabin workshop with a teal roof on far left under a large tree. Foreground leafy branches on upper corners and dense bushes with daisies framing bottom corners. Center and lower middle are a huge single smooth grass meadow with a few patches of tiny flowers, A LARGE OPEN CLEARING, subtly sunlit and inviting. Most details on far left and right edges. The open empty land fills 75 percent. No path, no road, no game controls, no UI, no signs, no letters or writing, no text, no people or animals, no frames. Soft shadows, beautiful sunlight, enchanting art for kids.",
+      "reference": "Original title illustration"
+    }
+  ]
 }

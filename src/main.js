@@ -66,31 +66,24 @@ function home() {
     ? 'Resume'
     : id && Object.keys(player.wins).length
       ? 'Continue'
-      : 'Play';
-  const nav = (name, label, src, cls = '') =>
-    `<button class="menu-item ${cls}" data-action="${name}">${art(src)}${label}</button>`;
-  const points = [
-    [8, 24],
-    [38, 43],
-    [61, 8],
-    [86, 47],
-    [37, 19],
-    [5, 59],
-    [95, 63],
-    [54, 59],
-  ];
+      : 'Begin a build';
+  const nav = (name, label, symbol, cls = '') =>
+    `<button class="menu-item ${cls}" data-action="${name}">${icon(symbol)}${label}</button>`;
+  const first = state.players.length === 1 && player.name === 'Builder' && player.face === 0;
   app.innerHTML = `
     <header>
-      <button class="pill player" data-action="players" aria-label="Player, ${esc(player.name)}">${art(faces[player.face])}<span>${esc(player.name)}</span>${icon('down')}</button>
+      <button class="pill player ${first ? 'default' : ''}" data-action="players" aria-label="Player, ${esc(player.name)}">${first ? icon('person') : art(faces[player.face])}<span>${esc(player.name)}</span>${icon('down')}</button>
       <div class="row">${starMeter(player)}${soundButton(state.sound)}${button('settings', 'Settings')}</div>
     </header>
-    <h1 class="menu-title"><img draggable="false" src="./assets/logo.webp" alt="Little Carpenter"></h1>
-    <div class="play-wrap">${action('play', icon('play') + label, 'green play ' + (label !== 'Play' ? 'long' : ''))}</div>
+    <div class="wordmark">
+      <h1 class="menu-title">Little <em>Carpenter</em></h1>
+      <div class="motto">A quiet place to make</div>
+    </div>
+    <div class="play-wrap">${action('play', icon('play') + label, 'green play')}</div>
     <nav class="menu-links" aria-label="Workshop">
-      ${nav('levels', 'Levels', 'levels')}${nav('shelf', 'My Builds', 'toolbox')}${nav('free', 'Free Build', 'blocks')}
+      ${nav('levels', 'Levels', 'levels')}${nav('shelf', 'My Builds', 'box')}${nav('free', 'Free Build', 'blocks')}
       ${nav('story', 'Story', 'book', unlockedPages(player) > Math.max(1, player.readTo) ? 'new-story' : '')}
-    </nav>
-    <div class="glints" aria-hidden="true">${points.map(([x, y], i) => `<i style="top:${y}%;left:${x}%;animation-delay:-${i * 0.67}s"></i>`).join('')}</div>`;
+    </nav>`;
   if (!available) notice('Your browser isn’t saving progress.');
 }
 
@@ -124,7 +117,7 @@ function go(to) {
 }
 
 function showMap(index) {
-  clear('map', 'meadow');
+  clear('map', 'plans');
   page = index;
   const first = page * 10;
   const group = levels.slice(first, first + 10);
@@ -142,7 +135,6 @@ function showMap(index) {
   </div>`) +
     `
    <div class="trail">
-    <svg class="trail-path" aria-hidden="true" preserveAspectRatio="none"></svg>
     ${group
       .map((l) => {
         const win = player.wins[l.id];
@@ -156,56 +148,20 @@ function showMap(index) {
    <footer class="map-footer">
      <div class="map-indicator">${ranks.map(([name], i) => `<button data-action="rank" data-index="${i}" aria-label="${name}" aria-current="${index === i}"><i></i></button>`).join('')}</div>
      <div class="map-actions">
-       ${action('practice-tools', art('hammer') + 'Practice', '', `data-index="${page}"`)}
+       ${action('practice-tools', icon('hammer') + 'Practice', '', `data-index="${page}"`)}
        ${action('open-level', icon('play') + (player.drafts[next.id] ? 'Resume' : complete === 10 ? 'Replay' : 'Build') + ' ' + next.id, 'green', `data-id="${next.id}"`)}
      </div>
    </footer>`;
   $('.map-heading button:first-child').disabled = page === 0;
   $('.map-heading button:last-child').disabled = page === 4;
-  const trail = $('.trail'),
-    points = $$('.location');
-  function position() {
-    const wide = matchMedia('(min-aspect-ratio: 11/10)').matches;
-    const cols = wide ? 5 : 2;
-    const rows = 10 / cols;
-    const d = [];
-    points.forEach((el, i) => {
-      const row = Math.floor(i / cols);
-      const col = row % 2 ? cols - 1 - (i % cols) : i % cols;
-      const x = ((col + 0.5) * 100) / cols + (wide ? 0 : Math.sin(row * 1.65) * 3.6);
-      const y = ((row + 0.5) * 100) / rows + (wide ? [-2, 1, 3, 1, -2][col] * (row ? 1 : -1) : 0);
-      el.style.left = x + '%';
-      el.style.top = y + '%';
-      d.push([x, y]);
-    });
-    const svg = $('.trail-path');
-    const line = d
-      .map(
-        ([x, y], i) =>
-          (i ? 'L' : 'M') +
-          (x * trail.clientWidth) / 100 +
-          ' ' +
-          ((y * trail.clientHeight) / 100 - 5),
-      )
-      .join(' ');
-    svg.innerHTML = ['#b67625', '#f8bd54', '#ffde8a', '#fff6bf']
-      .map((stroke, i) => `<path d="${line}" stroke="${stroke}" class="path${i}"/>`)
-      .join('');
-  }
-  const resize = new ResizeObserver(position);
-  position();
-  resize.observe(trail);
-  const stop = paintThumbs(app, player);
-  cleanup = () => {
-    resize.disconnect();
-    stop();
-  };
+  cleanup = paintThumbs(app, player);
 }
+
 function showProgress(choose = false) {
   pop(
     choose ? 'Choose levels' : 'My progress',
     `
-  ${choose ? '' : `<div class="score-line">${art('star')} ${totalStars(player)} / 150 <span>·</span> ${countWins()} / 50 builds</div>`}
+  ${choose ? '' : `<div class="score-line">${icon('star')} ${totalStars(player)} / 150 <span>·</span> ${countWins()} / 50 builds</div>`}
   ${!choose && !nextLevel(player) ? action('certificate', icon('award') + 'My certificate', 'blue') : ''}
   <div class="rank-list">${ranks
     .map(
@@ -246,7 +202,7 @@ function about() {
   pop(
     'How to play',
     `<div class="help">
-    <p><b>Play</b> starts with a birdhouse. Follow Chip’s tip at each step. Tap the light bulb for a hint.</p>
+    <p><b>Begin a build</b> starts with a birdhouse. Follow Chip’s tip at each step. Tap the light bulb for a hint.</p>
     <p><b>Levels</b> opens all 50 projects. Tap the name at the top to change groups.</p>
     <p><b>Stars</b> show your progress. Finish all 50 projects to earn a certificate.</p>
     <p><b>Practice</b> on the map lets you try one step. Chip remembers steps where you needed a hint or another try.</p>
@@ -328,8 +284,8 @@ function shelf() {
     siteHeader('<h1 class="plaque">My Builds</h1>') +
     `
     <div class="tabs">
-      ${action('tab', 'Projects · ' + wins.length, free ? '' : 'blue', 'data-tab="projects"')}
-      ${action('tab', 'Free Build · ' + player.designs.length, free ? 'blue' : '', 'data-tab="free"')}
+      ${action('tab', 'Projects · ' + wins.length, free ? '' : 'blue', `data-tab="projects" aria-pressed="${!free}"`)}
+      ${action('tab', 'Free Build · ' + player.designs.length, free ? 'blue' : '', `data-tab="free" aria-pressed="${free}"`)}
     </div>
     ${
       items.length

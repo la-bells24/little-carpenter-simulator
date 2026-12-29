@@ -66,7 +66,7 @@ export function normalize(x, y, z) {
 // across a whole model. Geometry is in local space, independent of the camera.
 const meshes = new Map();
 export function shape(part) {
-  const key = [part.type, ...part.size, part.round].join('/');
+  const key = [part.type, ...part.size, part.round, part.hole, part.rise].join('/');
   if (meshes.has(key)) return meshes.get(key);
   const pts = [],
     normals = [],
@@ -101,27 +101,44 @@ export function shape(part) {
       }
       previous = ring;
     }
-  } else if (part.type === 'ring') {
-    const count = 40;
-    const edge = [];
-    for (let j = 0; j < count; j++) {
-      const u = Math.cos((j * Math.PI * 2) / count);
-      const v = Math.sin((j * Math.PI * 2) / count);
-      edge.push([
-        vertex([u * x, v * y, -z], [u, v, 0]),
-        vertex([u * x, v * y, z * 0.59], [u, v, 0]),
-        vertex([u * x * 0.94, v * y * 0.94, z], [0, 0, 1]),
-        vertex([u * x * 0.78, v * y * 0.78, z], [0, 0, 1]),
-        vertex([u * x * 0.73, v * y * 0.73, z * 0.59], [-u, -v, 0]),
-        vertex([u * x * 0.73, v * y * 0.73, -z], [-u, -v, 0]),
-        vertex([u * x * 0.73, v * y * 0.73, -z], [0, 0, -1]),
-        vertex([u * x, v * y, -z], [0, 0, -1]),
-      ]);
-    }
-    for (let i = 0; i < count; i++) {
-      const a = edge[i],
-        b = edge[(i + 1) % count];
-      for (const j of [0, 1, 2, 3, 4, 6]) quad(a[j], b[j], b[j + 1], a[j + 1]);
+  } else if (part.type === 'gable') {
+    // Follow the outline of the front board. Join each point to the
+    // circular bore along a ray, so the entrance stays open at every angle.
+    const corners = [
+      [-x, -y],
+      [x, -y],
+      [x, y - part.rise],
+      [0, y],
+      [-x, y - part.rise],
+    ];
+    const radius = part.hole;
+    for (let i = 0; i < corners.length; i++) {
+      const [ax, ay] = corners[i],
+        [bx, by] = corners[(i + 1) % corners.length];
+      const normal = normalize(by - ay, ax - bx, 0);
+      quad(
+        vertex([ax, ay, -z], normal),
+        vertex([ax, ay, z], normal),
+        vertex([bx, by, z], normal),
+        vertex([bx, by, -z], normal),
+      );
+      let prev;
+      for (let j = 0; j <= 18; j++) {
+        const a = ax + ((bx - ax) * j) / 18,
+          b = ay + ((by - ay) * j) / 18;
+        const [u, v] = normalize(a, b, 0);
+        const rim = (r, depth, n) => vertex([r * u, r * v, depth], n);
+        const loop = [
+          vertex([a, b, z], [0, 0, 1]),
+          rim(radius + 0.025, z, [0, 0, 1]),
+          rim(radius, z - 0.025, [-u, -v, 0]),
+          rim(radius, -z, [-u, -v, 0]),
+          rim(radius, -z, [0, 0, -1]),
+          vertex([a, b, -z], [0, 0, -1]),
+        ];
+        if (prev) for (const k of [0, 1, 2, 4]) quad(prev[k], loop[k], loop[k + 1], prev[k + 1]);
+        prev = loop;
+      }
     }
   } else if (part.type === 'cyl') {
     const count = 32,

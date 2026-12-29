@@ -2,7 +2,7 @@ import { safePiece } from './blocks.js';
 import { taskFor } from './levels.js';
 export const key = 'little-carpenter.v1';
 export const faces = ['chip', 'sky', 'fern', 'clover'];
-export const playerColors = ['#ffdb76', '#a0edfd', '#c2f58c', '#f6cee9'];
+export const playerColors = ['#eed0a1', '#c6dbd5', '#d6dcb8', '#e5c4ad'];
 export const makePlayer = (name = 'Builder', face = 0) => ({
   name,
   face,

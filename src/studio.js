@@ -1,5 +1,14 @@
-import { art, icon, $, $$, action, button, clamp, esc, notice, burst } from './ui.js';
-import { blockNames, side, place, remove, highest, studioParts, starters, cells } from './blocks.js';
+import { icon, $, $$, action, button, clamp, esc, notice, burst } from './ui.js';
+import {
+  blockNames,
+  side,
+  place,
+  remove,
+  highest,
+  studioParts,
+  starters,
+  cells,
+} from './blocks.js';
 import { palette } from './turntable.js';
 import { fx } from './audio.js';
 import { draw } from './render.js';
@@ -53,7 +62,7 @@ export function startStudio({ app, player, go, save, pop }) {
       <div class="studio-swatches">${palette(color, 'studio-color')}</div>
       <div class="kit-bottom">
         ${action('studio-rotate', icon('rotate') + 'Turn block', 'blue')}
-        ${action('studio-gallery', art('toolbox') + 'My Builds', '')}
+        ${action('studio-gallery', icon('box') + 'My Builds', '')}
       </div>
     </aside>
    </section>`;
@@ -76,7 +85,8 @@ export function startStudio({ app, player, go, save, pop }) {
     sel('erase').setAttribute('aria-pressed', String(erase));
     sel('top').setAttribute('aria-pressed', String(top));
     sel('save').disabled = !desk.pieces.length;
-    $('.counter').textContent = desk.pieces.length + (desk.pieces.length === 1 ? ' piece' : ' pieces');
+    $('.counter').textContent =
+      desk.pieces.length + (desk.pieces.length === 1 ? ' piece' : ' pieces');
     $$('.block', app).forEach((el) =>
       el.setAttribute('aria-pressed', String(!erase && kind === +el.dataset.kind)),
     );
@@ -86,7 +96,10 @@ export function startStudio({ app, player, go, save, pop }) {
   }
   function drawBlocks() {
     $$('.block').forEach((btn, i) => {
-      draw($('canvas', btn), studioParts([[i, 3, 0, 3, rotation, color]]), { fill: 0.84, max: 118 });
+      draw($('canvas', btn), studioParts([[i, 3, 0, 3, rotation, color]]), {
+        fill: 0.84,
+        max: 118,
+      });
     });
   }
   function drawBoard(fast = false) {

@@ -3,27 +3,27 @@
 import { shape, orient, normalize } from './geometry.js';
 
 export const finishes = [
-  ['Cherry red', '#e44630'],
-  ['Lagoon', '#0eb2ab'],
-  ['Sunflower', '#ffb91d'],
-  ['Sky blue', '#2987e1'],
-  ['Berry', '#dd4e88'],
-  ['Grape', '#9656da'],
-  ['Leaf', '#80bc31'],
-  ['Tangerine', '#fc7a20'],
-  ['Maple', '#e8a255'],
-  ['Cream', '#fff2c8'],
+  ['Cherry red', '#c03624'],
+  ['Lagoon', '#0a9692'],
+  ['Sunflower', '#f4ba30'],
+  ['Sky blue', '#458fd1'],
+  ['Berry', '#d14d7b'],
+  ['Grape', '#9152c1'],
+  ['Leaf', '#85af3a'],
+  ['Tangerine', '#eb7629'],
+  ['Maple', '#dc9e5c'],
+  ['Cream', '#ffefd1'],
 ];
 const paints = {
-  pine: '#f4be74',
-  oak: '#bf7438',
+  pine: '#f2bb7a',
+  oak: '#b9743e',
   ash: '#ffe0a0',
   walnut: '#874322',
-  dark: '#49281c',
+  dark: '#32190f',
   birch: '#ffe6ac',
   cream: '#fff3d1',
   ink: '#303840',
-  brass: '#ffbf3e',
+  brass: '#d69a41',
   steel: '#a8bdc7',
   rust: '#a6402a',
   red: '#df4737',
@@ -50,7 +50,7 @@ function material(m, color) {
   if (m === 'accent') return color === 2 || color === 7 ? paints.teal : paints.yellow;
   return paints[m] || m;
 }
-const light = normalize(-0.64, 1, 0.67);
+const light = normalize(0.78, 1, 0.8);
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 function axes(yaw, pitch) {
   const c = Math.cos(yaw),
@@ -65,6 +65,42 @@ function axes(yaw, pitch) {
 }
 const sun = axes(Math.atan2(light[0], light[2]), Math.asin(light[1]));
 export const defaultView = { yaw: 0.48, pitch: 0.3 };
+
+// Mirrored, progressively smaller samples of the same pine as the puzzles.
+// Draw immediately on a cold load and refresh only canvases still on screen.
+let pending, timber;
+if (typeof Image !== 'undefined') {
+  pending = new Map();
+  const pine = new Image();
+  pine.onload = () => {
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    timber = [64, 128, 256, 512].map((size) => {
+      canvas.width = canvas.height = size;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(pine, 0, 0, size, size);
+      const rgb = ctx.getImageData(0, 0, size, size).data;
+      const values = new Float32Array(size * size);
+      for (let i = 0; i < values.length; i++) values[i] = (rgb[4 * i + 1] - 193) / 165;
+      return { size, values };
+    });
+    const waiting = pending;
+    pending = null;
+    for (const [target, { parts, options }] of waiting) {
+      if (target.isConnected) draw(target, parts, options);
+    }
+  };
+  pine.onerror = () => {
+    pending = null;
+  };
+  pine.src = new URL('../assets/pine.webp', import.meta.url).href;
+}
+
+function sampleWood({ size, values }, along, across) {
+  const x = Math.floor(along * size) & (2 * size - 1);
+  const y = Math.floor(across * size) & (2 * size - 1);
+  return values[(x < size ? x : 2 * size - x - 1) + (y < size ? y : 2 * size - y - 1) * size];
+}
 
 // Outward face normals are local to a shape. Reuse them while the model
 // moves. Transforming the camera direction once per part is cheaper than
@@ -114,7 +150,7 @@ function world(part) {
     p[1] += part.at[1];
     p[2] += part.at[2];
     const n = transform(mesh.normals[i]);
-    const diffuse = 0.72 + 0.12 * n[1] + 0.34 * Math.max(dot(light, n), 0) + 0.04 * n[2];
+    const diffuse = 0.63 + 0.135 * n[1] + 0.53 * Math.max(dot(light, n), 0) + 0.06 * n[2];
     return { p, n, diffuse, u: v[long], v: v[s1] + v[s2] * 0.79 };
   });
   const res = { part, vertices, faces: localFaces(mesh), r, s, k };
@@ -186,6 +222,7 @@ function shadowView(models, n) {
 function raster(models, cam, depth, rgba, options, shadow) {
   const { width: W, height: H, f } = cam;
   const sh = !!shadow;
+  const wood = timber?.[cam.scale > 82 ? 3 : cam.scale > 42 ? 2 : cam.scale > 23 ? 1 : 0];
   const spec = normalize(f[0] + light[0], f[1] + light[1], f[2] + light[2]);
   for (let index = 0; index < models.length; index++) {
     if (!models[index]) continue;
@@ -196,14 +233,15 @@ function raster(models, cam, depth, rgba, options, shadow) {
     const steel = mat === 'steel' || mat === 'brass';
     const base = rgb(material(mat, options.color ?? 0));
     const grain = !(steel || ghost || mat === 'glass' || mat === 'black' || mat === 'base');
-    const seed = (index * 65.237) % 83;
+    const seed = (index * 0.373) % 1;
+    const contrast = mat === 'paint' || mat === 'teal' ? 0.66 : 1.08;
     const vertices = m.vertices.map(({ p, n, diffuse, u, v }) => {
       const [x, y, z] = cam.project(p);
       if (!rgba) return { x, y, z };
       const gloss = Math.max(0, dot(n, spec));
-      const h = gloss ** (steel ? 28 : 14) * (steel ? 104 : 36) + Math.max(0, n[1]) ** 6 * 6;
+      const h = gloss ** (steel ? 24 : 15) * (steel ? 126 : 25) + Math.max(0, n[1]) ** 6 * 6;
       const [sx, sy, sz] = sh ? shadow.cam.project(p) : [0, 0, 0];
-      return { x, y, z, sx, sy, sz, u, v, diffuse, h };
+      return { x, y, z, sx, sy, sz, u: u / 4.5 + seed, v: v / 4.5 + seed - 0.09, diffuse, h };
     });
     const direction = [dot(m.r, f), dot(m.s, f), dot(m.k, f)];
     const sunDirection = sh && [dot(m.r, light), dot(m.s, light), dot(m.k, light)];
@@ -256,19 +294,16 @@ function raster(models, cam, depth, rgba, options, shadow) {
             const occlusion =
               ((m0[p0] > tz ? 1 - px : 0) + (m0[p0 + 1] > tz ? px : 0)) * (1 - py) +
               ((m0[p0 + n] > tz ? 1 - px : 0) + (m0[p0 + n + 1] > tz ? px : 0)) * py;
-            diff *= 1 - 0.21 * occlusion;
+            diff *= 1 - 0.28 * occlusion;
             sheen *= 1 - occlusion * 0.8;
           }
           if (grain) {
-            const s = a.u * u + b.u * v + c.u * w + seed,
-              t = a.v * u + b.v * v + c.v * w + seed;
-            const phase =
-              t * 26 + 1.2 * Math.sin(s * 1.9 + t * 4.3) + 1.1 * Math.sin(t * 7 + s * 0.8);
-            const line =
-              Math.sin(phase) +
-              0.55 * Math.sin(phase * 2.3 + s * 0.4) +
-              0.6 * Math.sin(phase * 0.36);
-            diff += line * (mat === 'paint' || mat === 'teal' ? 0.026 : 0.041);
+            const s = a.u * u + b.u * v + c.u * w,
+              t = a.v * u + b.v * v + c.v * w;
+            diff *=
+              1 +
+              contrast *
+                (wood ? sampleWood(wood, s, t) : 0.031 * Math.sin(t * 200 + Math.sin(s * 7)));
           }
           const id = p * 4;
           rgba[id] = base[0] * diff + sheen + 3;
@@ -328,6 +363,7 @@ function contact(cam, depth, rgba) {
 function renderMotion(parts, width, height, options) {
   const { layer, frame, framePoints, yaw, pitch, color } = options;
   if (
+    layer.timber !== timber ||
     layer.cam?.width !== width ||
     layer.cam?.height !== height ||
     layer.frame !== frame ||
@@ -348,7 +384,18 @@ function renderMotion(parts, width, height, options) {
       pixels,
       options,
     );
-    Object.assign(layer, { cam, frame, framePoints, yaw, pitch, color, fixed, depth, pixels });
+    Object.assign(layer, {
+      cam,
+      frame,
+      framePoints,
+      yaw,
+      pitch,
+      color,
+      fixed,
+      depth,
+      pixels,
+      timber,
+    });
   }
   const pixels = layer.pixels.slice();
   const moving = parts.map((p, i) => (layer.fixed[i] ? null : world(p)));
@@ -373,6 +420,7 @@ export function render(parts, width, height, options = {}) {
 }
 
 export function draw(canvas, parts, options = {}) {
+  pending?.set(canvas, { parts, options });
   const rect = canvas.getBoundingClientRect();
   const ratio = Math.min(
     options.fast ? 1 : Math.max(1.4, Math.min(2.5, window.devicePixelRatio * 1.6)),

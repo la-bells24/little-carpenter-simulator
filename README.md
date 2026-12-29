@@ -2,13 +2,15 @@
 
 [Play Little Carpenter](https://la-bells24.github.io/little-carpenter-simulator/) · [Choose a level](https://la-bells24.github.io/little-carpenter-simulator/#levels/0) · [Practice](https://la-bells24.github.io/little-carpenter-simulator/#practice) · [Free Build](https://la-bells24.github.io/little-carpenter-simulator/#free) · [Read the story](https://la-bells24.github.io/little-carpenter-simulator/#story)
 
-![Chip the beaver with his birdhouse](assets/cover.jpg)
+![A pine birdhouse and a carved beaver on the workshop bench](assets/cover.jpg)
 
 Help Chip make 50 wooden projects. Start with a birdhouse, take on a Ferris wheel and finish with a treehouse. Each project is a 3D toy you can paint, play with and keep on your shelf.
 
 ## How to play
 
-**Play** takes you to your next project. **Levels** lets you start anywhere. The light bulb gives you a hint. Tap the little speaker by the instructions to hear them where your browser has a voice.
+**Begin a build** starts with the birdhouse. Tap the two brass nails, then pick one of ten roof colors. Drag the house or use the arrows to turn it in 3D. Tap **Paint view** to return to the close-up and **Finish** to put it on your shelf.
+
+**Continue** takes you to the next project. **Resume** opens your unfinished work. **Levels** lets you start anywhere. The light bulb gives you a hint. Tap the little speaker by the instructions to hear them where your browser has a voice.
 
 | Group | What you'll do | Try a project |
 | --- | --- | --- |
@@ -54,4 +56,6 @@ Run `npm start` with Python 3 installed and visit [the local game](http://127.0.
 
 The [project plans](src/levels.js) and [3D models](src/models.js) share named parts. The [renderer](src/render.js) draws the wooden pieces, lighting, contact shadows and picking map on a canvas. It works without WebGL. The [motion code](src/motion.js) moves each part around its own hinge, axle or track. The [puzzles](src/puzzles.js) include a packing solver that can find a next move or spot a dead end with the player's current pieces.
 
-The scene art, story illustrations, title and icons were created for this project with the built-in image generator. See the [art sources and prompts](assets/art-sources.json). The models are made from code. [Fredoka](assets/fonts/fredoka-OFL.txt) and [Nunito](assets/fonts/nunito-OFL.txt) are bundled under the SIL Open Font License.
+The [birdhouse close-up](src/birdhouse.js) uses separate portrait and landscape images. Its canvas draws each nail as it goes in and changes the paint on the roof, in the tin and on the brush. Turning the house opens its 3D model. All 50 projects and Free Build share a pine texture, lighting and shadows.
+
+The workshop scenes, story illustrations, animal figures and hand tools were created for this project with the built-in image generator. See the [art sources and prompts](assets/art-sources.json). The models and navigation icons are made from code. [DM Serif Display](assets/fonts/dmserif-OFL.txt) and [Nunito](assets/fonts/nunito-OFL.txt) are bundled under the SIL Open Font License.

@@ -298,17 +298,17 @@ export function angle({ stage, step, w, message, hinted, check, miss, save }) {
     `
     <div class="protractor" tabindex="0" role="slider" aria-valuemin="0" aria-valuemax="90" aria-label="Angle of cut">
     <svg viewBox="0 0 283 263" xmlns="http://www.w3.org/2000/svg">
-      <defs><linearGradient id="metal" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffe792"/><stop offset="1" stop-color="#ffb434"/></linearGradient></defs>
-      <path d="M28 242V22Q28 9 49 9A217 217 0 0 1 266 226Q266 241 252 242Z" fill="#8d411e" transform="translate(0,5)"/>
-      <path d="M28 242V22Q28 9 49 9A217 217 0 0 1 266 226Q266 241 252 242Z" fill="url(#metal)" stroke="#88410e" stroke-width="3"/>
+      <defs><linearGradient id="metal" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff1c4"/><stop offset="1" stop-color="#cd9654"/></linearGradient></defs>
+      <path d="M28 242V22Q28 9 49 9A217 217 0 0 1 266 226Q266 241 252 242Z" fill="#643d23" transform="translate(0,5)"/>
+      <path d="M28 242V22Q28 9 49 9A217 217 0 0 1 266 226Q266 241 252 242Z" fill="url(#metal)" stroke="#784f2e" stroke-width="3"/>
       <path d="M50 20A206 206 0 0 1 256 226" fill="none" stroke="#fff7c2" stroke-width="4"/>
       ${ticks}
-      <path d="M50 226V95A131 131 0 0 1 181 226Z" fill="#d6812f" stroke="#f6a649" stroke-width="6"/>
-      <path class="angle-goal" d="M50 226L${xy(degrees, 210)}" stroke="#08797c" stroke-width="7" stroke-dasharray="9 6"/>
+      <path d="M50 226V95A131 131 0 0 1 181 226Z" fill="#a46834" stroke="#e5b975" stroke-width="6"/>
+      <path class="angle-goal" d="M50 226L${xy(degrees, 210)}" stroke="#145948" stroke-width="7" stroke-dasharray="9 6"/>
       <g class="needle">
-       <rect x="43" y="40" width="14" height="186" fill="#bb3315" rx="6" stroke="#812f13" stroke-width="2"/>
-       <path d="M50 16 37 43 50 39 63 43Z" fill="#e54724" stroke="#962d14" stroke-width="2"/>
-       <path d="M50 50v152" stroke="#ff9066" stroke-width="3" stroke-linecap="round"/>
+       <rect x="43" y="40" width="14" height="186" fill="#922d20" rx="6" stroke="#812f13" stroke-width="2"/>
+       <path d="M50 16 37 43 50 39 63 43Z" fill="#ba3d28" stroke="#962d14" stroke-width="2"/>
+       <path d="M50 50v152" stroke="#efac80" stroke-width="3" stroke-linecap="round"/>
       </g>
       <circle r="18" cx="50" cy="226" fill="#fff4c1" stroke="#804b21" stroke-width="5"/>
       <circle r="9" cx="50" cy="226" fill="#795337"/>

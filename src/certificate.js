@@ -7,7 +7,7 @@ import { render } from './render.js';
 const width = 1400,
   height = 990,
   mid = width / 2;
-const ink = '#572b13';
+const ink = '#15372e';
 async function art(name) {
   const img = new Image();
   img.src = './assets/' + name + '.webp';
@@ -15,7 +15,7 @@ async function art(name) {
   return img;
 }
 
-function drawAward(canvas, player, [wood, logo, star]) {
+function drawAward(canvas, player, wood) {
   const ctx = canvas.getContext('2d');
   ctx.scale(2, 2);
   ctx.textAlign = 'center';
@@ -46,7 +46,18 @@ function drawAward(canvas, player, [wood, logo, star]) {
     return g;
   }
   function grain(x, y, w, h) {
-    ctx.drawImage(wood, 135, 401, 1400, 515, x, y, w, h);
+    ctx.drawImage(wood, 0, 0, wood.naturalWidth, (wood.naturalHeight * h) / w, x, y, w, h);
+  }
+  function star(x, y, r) {
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const a = ((i - 2.5) * Math.PI) / 5;
+      const d = i % 2 ? r * 0.53 : r;
+      ctx.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d);
+    }
+    ctx.closePath();
+    ctx.fillStyle = gradient(y - r, 2 * r, '#eec578', '#ac6929');
+    ctx.fill();
   }
   function shine(x, y, r) {
     ctx.beginPath();
@@ -58,42 +69,34 @@ function drawAward(canvas, player, [wood, logo, star]) {
       [0, -r],
     ])
       ctx.quadraticCurveTo(x, y, x + dx, y + dy);
-    ctx.fillStyle = '#ffb113';
+    ctx.fillStyle = '#b77b34';
     ctx.fill();
   }
   grain(0, 0, width, height);
-  rect(12, 12, width - 24, height - 24, 35, null, '#a55421', 5);
-  rect(20, 20, width - 40, height - 40, 30, null, '#ffe694', 4);
-  rect(38, 46, width - 76, height - 76, 24, '#913f16');
-  rect(38, 38, width - 76, height - 76, 24, gradient(38, 914, '#fff4ca', '#fffef3'), ink, 4);
-  rect(58, 58, width - 116, height - 116, 18, null, '#e69b37', 3);
-  rect(66, 66, width - 132, height - 132, 12, null, '#f6cc79', 2);
+  rect(12, 12, width - 24, height - 24, 35, null, '#88552e', 5);
+  rect(20, 20, width - 40, height - 40, 30, null, '#ffeac5', 4);
+  rect(38, 46, width - 76, height - 76, 24, '#75472c');
+  rect(38, 38, width - 76, height - 76, 24, gradient(38, 914, '#fff1d7', '#fffaf0'), ink, 4);
+  rect(58, 58, width - 116, height - 116, 18, null, '#b57c38', 3);
+  rect(66, 66, width - 132, height - 132, 12, null, '#ceaa71', 2);
   for (const x of [63, width - 63])
     for (const y of [63, height - 63]) {
-      rect(x - 17, y - 16, 34, 34, 17, gradient(y - 17, 34, '#fff6ae', '#ed9515'), '#9d4a15', 3);
+      rect(x - 17, y - 16, 34, 34, 17, gradient(y - 17, 34, '#ffecc3', '#bb7c30'), '#825124', 3);
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate((((x === 63) === (y === 63) ? 1 : -1) * Math.PI) / 4);
-      rect(-11, -2, 22, 4, 2, '#904010');
+      rect(-11, -2, 22, 4, 2, '#70401b');
       ctx.restore();
     }
-  // Little Carpenter logo, gold stars and a folded ribbon.
-  ctx.drawImage(logo, mid - 153, 68, 306, 182);
+  text('Little', 143, '400 69px Maker, Georgia, serif', ink);
+  text('Carpenter', 211, '400 80px Maker, Georgia, serif', '#ac602c');
   for (const side of [-1, 1]) {
-    for (const [dx, y, s] of [
-      [245, 169, 102],
-      [349, 144, 74],
-      [437, 135, 52],
-    ]) {
-      ctx.save();
-      ctx.translate(mid + side * dx, y);
-      ctx.rotate(side * 0.21);
-      ctx.drawImage(star, -s / 2, -s / 2, s, s);
-      ctx.restore();
-    }
-    shine(mid + side * 202, 112, 18);
-    shine(mid + side * 306, 207, 12);
-    shine(mid + side * 493, 175, 21);
+    for (const [dx, r] of [
+      [270, 40],
+      [368, 30],
+      [452, 22],
+    ])
+      star(mid + side * dx, 168, r);
     ctx.save();
     ctx.translate(mid, 0);
     ctx.scale(side, 1);
@@ -106,32 +109,31 @@ function drawAward(canvas, player, [wood, logo, star]) {
     ctx.lineTo(431, 370);
     ctx.closePath();
     ctx.lineWidth = 4;
-    ctx.fillStyle = '#05908b';
-    ctx.strokeStyle = '#074f56';
+    ctx.fillStyle = '#214a3b';
+    ctx.strokeStyle = '#16362c';
     ctx.fill();
     ctx.stroke();
     ctx.beginPath();
     ctx.moveTo(431, 416);
     ctx.lineTo(486, 381);
     ctx.lineTo(431, 370);
-    ctx.fillStyle = '#094e51';
+    ctx.fillStyle = '#10241d';
     ctx.fill();
     ctx.restore();
   }
-  rect(212, 261, 976, 123, 10, gradient(260, 124, '#09afaa', '#007674'), '#054c50', 5);
-  rect(220, 269, 960, 107, 5, null, '#76e9c9', 2);
-  text('Master Carpenter', 349, '650 96px Fredoka', '#005a57');
-  text('Master Carpenter', 344, '650 96px Fredoka', '#fffce8');
+  rect(212, 261, 976, 123, 10, gradient(260, 124, '#294d3f', '#112d25'), '#10251d', 5);
+  rect(220, 269, 960, 107, 5, null, '#e1bc83', 2);
+  text('Master Carpenter', 350, '400 88px Maker, Georgia, serif', '#fff4db');
   text('THIS CERTIFICATE GOES TO', 447, '1000 28px Nunito', '#86512f');
   rect(301, 594, 798, 3, 2, '#edb368');
   for (const x of [282, 1118]) shine(x, 595, 15);
-  text('for building all 50 projects in Chip’s workshop.', 650, '650 39px Fredoka', ink);
+  text('for building all 50 projects in Chip’s workshop.', 650, '800 36px Nunito', ink);
   const stars = totalStars(player);
   const subtitle = stars + ' stars collected';
   ctx.font = '950 31px Nunito';
   const half = ctx.measureText(subtitle).width / 2;
-  text(subtitle, 707, ctx.font, '#007671');
-  for (const side of [-1, 1]) ctx.drawImage(star, mid + side * (half + 32) - 21, 674, 42, 42);
+  text(subtitle, 707, ctx.font, '#215448');
+  for (const side of [-1, 1]) star(mid + side * (half + 32), 695, 21);
 
   // A keepsake of five of the child's own finished toys on a wooden shelf.
   rect(105, 871, 1190, 39, 14, '#8a431b');
@@ -170,7 +172,7 @@ function drawAward(canvas, player, [wood, logo, star]) {
   const area = ctx.getImageData(164, 916, 2472, 266);
   return (nickname) => {
     ctx.putImageData(area, 164, 916);
-    ctx.font = '650 110px Fredoka, sans-serif';
+    ctx.font = '400 110px Maker, Georgia, serif';
     const bounds = ctx.measureText(nickname);
     const factor = Math.min(
       1,
@@ -179,7 +181,7 @@ function drawAward(canvas, player, [wood, logo, star]) {
     );
     const baseline =
       525 + ((bounds.actualBoundingBoxAscent - bounds.actualBoundingBoxDescent) * factor) / 2;
-    text(nickname, baseline, '650 ' + 110 * factor + 'px Fredoka, sans-serif', ink);
+    text(nickname, baseline, '400 ' + 110 * factor + 'px Maker, Georgia, serif', ink);
     canvas.setAttribute(
       'aria-label',
       'Master Carpenter certificate for ' +
@@ -212,13 +214,13 @@ export async function certificate(player, pop) {
   const input = $('#award-name');
   form.onsubmit = (e) => e.preventDefault();
   try {
-    const images = await Promise.all(['bench', 'logo', 'star'].map(art));
-    await Promise.all([
-      document.fonts.load('650 110px Fredoka'),
+    const [wood] = await Promise.all([
+      art('pine'),
+      document.fonts.load('400 110px Maker'),
       document.fonts.load('950 31px Nunito'),
     ]);
     if (!canvas.isConnected || !canvas.closest('dialog').open) return;
-    const personalize = drawAward(canvas, player, images);
+    const personalize = drawAward(canvas, player, wood);
     input.oninput = () => personalize(input.value.trim() || player.name);
     input.oninput();
     status.hidden = true;

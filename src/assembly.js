@@ -2,6 +2,7 @@ import { $, $$, action, icon, art, burst } from './ui.js';
 import { draw, finishes } from './render.js';
 import { fx } from './audio.js';
 import { palette, turntable, spinButtons } from './turntable.js';
+import { birdhouse, nailPosition, scene } from './birdhouse.js';
 import { orderFor, fastOrder } from './puzzles.js';
 
 const center = (el) => {
@@ -12,10 +13,14 @@ const center = (el) => {
 export function nail({ stage, w, level, m, hinted, message, miss, check, tool }) {
   const order = orderFor(level);
   const numbered = fastOrder(level);
-  stage.innerHTML = `<div class="toy-view">
+  const closeUp = level.id === 1;
+  stage.innerHTML = closeUp
+    ? scene(false)
+    : `<div class="toy-view">
     <canvas role="img" aria-label="${level.name}"></canvas>
     <div class="targets"></div>
   </div>${art('hammer', 'hammer-art')}`;
+  const drive = closeUp && birdhouse(stage, w);
   const canvas = $('canvas', stage),
     targets = $('.targets', stage);
   const hint = () =>
@@ -35,17 +40,19 @@ export function nail({ stage, w, level, m, hinted, message, miss, check, tool })
   function update() {
     targets.innerHTML = m.studs
       .map((p, i) => {
-        const [x, y] = cam.percent(p);
+        const [x, y] = closeUp ? nailPosition(i) : cam.percent(p);
         const done = w.done.includes(i),
           next = i === order.find((k) => !w.done.includes(k));
         const style = `left:${x}%;top:${y}%`;
-        if (done) return `<span class="nail-done" style="${style}">${icon('check')}</span>`;
+        if (done)
+          return closeUp ? '' : `<span class="nail-done" style="${style}">${icon('check')}</span>`;
         return `<button data-action="work-nail" data-index="${i}" aria-label="Nail ${order.indexOf(i) + 1}" class="target ${hinted() && next ? 'suggest' : ''}" style="${style}">
         <span>${numbered ? order.indexOf(i) + 1 : ''}</span></button>`;
       })
       .join('');
   }
   function resize() {
+    if (closeUp) return update();
     const key = canvas.clientWidth + 'x' + canvas.clientHeight;
     if (key === lastSize) return;
     lastSize = key;
@@ -69,6 +76,7 @@ export function nail({ stage, w, level, m, hinted, message, miss, check, tool })
       fx('hammer');
       burst(x, y);
       w.done.push(i);
+      if (drive) drive();
       update();
       prompt();
       check();
@@ -233,45 +241,58 @@ export function fit({ stage, w, step, m, draft, level, message, miss, hinted, ch
 }
 
 export function paint({ level, stage, m, w, player, message, save, done, tool }) {
+  const closeUp = level.id === 1;
+  // The birdhouse arrives with a cherry-red coat that can be kept or changed.
   const firstColor = player.wins[level.id]?.color ?? level.color;
-  stage.innerHTML = `<div class="toy-view">
-    <canvas role="img" aria-label="Turn the ${level.name} with a drag or arrow keys"></canvas>
-    ${spinButtons()}
-  </div>
-  <div class="painting">
-    <div class="colors paper">${art('brush', 'brush')}${palette(w.color)}</div>
-    ${action('work-finish', 'Finish ' + icon('check'), 'green', w.color < 0 ? 'disabled' : '')}
-  </div>`;
-  const spin = turntable($('canvas', stage), m.parts, {
+  if (closeUp && w.color < 0) w.color = firstColor;
+  stage.innerHTML = `${closeUp ? scene(true) : ''}
+    <div class="toy-view">
+      <canvas role="img" aria-label="Turn the ${level.name} with a drag or arrow keys"></canvas>
+      ${spinButtons()}
+      ${closeUp ? action('work-front', icon('brush') + 'Paint view', 'front-view') : ''}
+    </div>`;
+  const guide = $('.guide');
+  $('.guide-text', guide).insertAdjacentHTML(
+    'beforeend',
+    `<div class="colors">${palette(w.color)}</div>`,
+  );
+  $('.row', guide).insertAdjacentHTML(
+    'beforeend',
+    action('work-finish', 'Finish ' + icon('check'), 'green', w.color < 0 ? 'disabled' : ''),
+  );
+  const studio = $('.toy-view canvas', stage);
+  const applyPaint = closeUp && birdhouse(stage, w);
+  const spin = turntable(studio, m.parts, {
     color: w.color < 0 ? firstColor : w.color,
     fill: 0.85,
+    hidden: () => closeUp && !stage.classList.contains('turning'),
+    onTurn: () => stage.classList.add('turning'),
   });
-  const prompt = () =>
-    message(
-      w.color < 0 ? 'Choose a paint color.' : 'Looking good! ',
-      w.color < 0 ? 'Tap any color to try it.' : 'Drag to turn your build. Tap Finish to keep it.',
-    );
-  prompt();
+  message(closeUp ? 'Pick a roof color.' : 'Pick a paint color.', '');
   return {
     destroy: spin.destroy,
-    hint: () =>
-      w.color < 0
-        ? 'The colored dots below the toy are paints. Try one.'
-        : 'Try another color or tap Finish.',
+    hint: () => (w.color < 0 ? 'Tap a color to try it.' : 'Try another color or tap Finish.'),
     action(act, el) {
       if (act === 'turn-left' || act === 'turn-right')
         return spin.turn(act === 'turn-left' ? 0.44 : -0.44);
+      if (act === 'work-front') {
+        stage.classList.remove('turning');
+        return studio.focus({ preventScroll: true });
+      }
       if (act === 'work-finish' && w.color >= 0) return done(w.color);
       if (act !== 'finish-color') return;
       w.color = +el.dataset.color;
-      $$('[data-color]', stage).forEach((b) => b.setAttribute('aria-pressed', String(el === b)));
-      const [x, y] = center($('canvas', stage));
+      $$('[data-color]', guide).forEach((b) => b.setAttribute('aria-pressed', String(el === b)));
       fx('paint');
-      tool('brush', x, y);
+      if (applyPaint) applyPaint();
+      if (!closeUp || stage.classList.contains('turning')) {
+        const [x, y] = center(studio);
+        tool('brush', x, y);
+        burst(x, y, 10, [finishes[w.color][1], '#fff']);
+      }
       spin.setColor(w.color);
-      burst(x, y, 14, [finishes[w.color][1], '#fff']);
-      $('[data-action="work-finish"]', stage).disabled = false;
-      prompt();
+      $('[data-action="work-finish"]', guide).disabled = false;
+      message();
       save();
     },
   };

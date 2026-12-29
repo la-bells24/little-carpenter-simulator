@@ -52,32 +52,33 @@ export function startWorkshop({ app, state, player, level, save, go, pop, practi
     if (!draft.work.assisted && !draft.guide) mastered(player, id, step.type);
   }
   function heading() {
+    const symbol = { nail: 'hammer', paint: 'brush', fit: 'blocks' }[step.type] || step.type;
+    const back = practice ? 'practice-tools' : 'work-exit';
+    const label = practice ? 'Tools' : 'Levels';
     return `<header class="job-head">
-      <div class="row">${button('home', 'Home')}${practice ? button('practice-tools', 'Choose a tool', 'back') : button('work-exit', 'Levels', 'levels', 'map-shortcut')}</div>
-      <div class="job-label plaque">
-        <small>${practice ? 'Practice' : 'Level ' + id}</small><h1>${level.name}</h1>
+      <button class="pill map-shortcut" data-action="${back}" aria-label="${label}">${icon('back')}<span>${label}</span></button>
+      <div class="row">${button('home', 'Home')}${button('work-restart', practice ? 'Practice again' : 'Start level again', 'restart')}${soundButton(state.sound)}</div>
+      <div class="lesson">
+        <div class="job-label">
+          <div class="step-cap">${icon(symbol)}<small>${practice ? 'Practice' : 'Step ' + (draft.step + 1) + ' of ' + level.steps.length}</small></div>
+          <h1>${level.name}</h1>
+        </div>
+        ${guide()}
       </div>
-      <div class="row">${button('work-restart', practice ? 'Practice again' : 'Start level again', 'restart')}${soundButton(state.sound)}</div>
     </header>`;
   }
   function guide() {
-    const n = draft.step + 1,
-      count = level.steps.length;
-    return `<footer class="guide paper">
-      ${art('chip', 'chip-tip')}
-      <div class="guide-text" aria-live="polite">
-        <div class="step-cap"><b>${practice ? 'Practice' : n + ' / ' + count} &nbsp; ${stepNames[step.type]}</b>
-        ${practice ? '' : `<div class="progress"><i style="width:${(n / count) * 100}%"></i></div>`}</div>
-        <h2 id="instruction"></h2>
-        <p id="tip"></p>
+    return `<div class="guide">
+      <div class="guide-text">
+        <div aria-live="polite"><h2 id="instruction"></h2><p id="tip"></p></div>
       </div>
       <div class="row">
         ${window.speechSynthesis ? button('work-read', 'Read the instructions', 'sound', 'read') : ''}
         <button class="hint-btn" data-action="work-hint" aria-label="Hint" aria-pressed="${draft.guide}">
-          ${art('hint')}<span>Hint</span>
+          ${icon('bulb')}<span>Hint</span>
         </button>
       </div>
-    </footer>`;
+    </div>`;
   }
   function message(main = instruction, detail = tip) {
     instruction = main;
@@ -157,8 +158,7 @@ export function startWorkshop({ app, state, player, level, save, go, pop, practi
     tip = '';
     app.innerHTML =
       heading() +
-      `<section class="station job-${step.type}" aria-label="${stepNames[step.type]}"></section>` +
-      guide();
+      `<section class="station job-${step.type}" data-level="${id}" aria-label="${stepNames[step.type]}"></section>`;
     const stage = $('.station');
     ctx = {
       level,
