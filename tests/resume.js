@@ -70,10 +70,10 @@ try {
   assert.match(await narration(), /divided by 4 equals 14.5 centimeters/);
   await open('drill');
   assert.match(await narration(), /A1, A3, B4, C2, C5, D4, E1, E3/);
-  for (const [type, act] of [
-    ['angle', 'cut'],
-    ['joint', 'join'],
-    ['brace', 'test'],
+  for (const [type, act, times] of [
+    ['angle', 'cut', 4],
+    ['joint', 'join', 1],
+    ['brace', 'test', 1],
   ]) {
     const s = await open(type);
     if (type === 'angle') {
@@ -98,7 +98,7 @@ try {
     await p.reload();
     await p.waitForSelector('.job-' + type);
     assert.deepEqual(await current(), before);
-    await press(act);
+    await press(act, times);
     assert.equal((await current()).work.confirmed, true);
     await p.reload();
     await p.waitForSelector('.job-' + l.steps[before.step + 1].type);

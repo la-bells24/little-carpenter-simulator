@@ -30,20 +30,38 @@ export function workshopControls(p, touch) {
       }
     }, n);
   }
+  // A finger or mouse taps a tool several times. A key press does more at once.
+  const byHand = touch || !!process.env.POINTER;
+  async function untilGone(name, extra = '') {
+    const el = p.locator(sel(name, extra));
+    for (let i = 0; i < 4 && (await el.count()); i++) await click(name, extra);
+  }
   async function solve(s, l) {
     await exists('.job-' + s.type);
     switch (s.type) {
       case 'nail':
-        for (const n of orderFor(l)) await click('work-nail', '[data-index="' + n + '"]');
+        for (const n of orderFor(l)) await untilGone('work-nail', '[data-index="' + n + '"]');
         break;
       case 'sand':
-        for (let i = 0; i < s.rows * 5; i++) await click('work-sand', '[data-index="' + i + '"]');
+        for (let i = 0; i < s.rows * 5; i++) 
+          for (let k = 0; k < (byHand ? 3 : 1); k++)
+            await click('work-sand', '[data-index="' + i + '"]');
         break;
       case 'fit':
-        for (const n of s.names) await click('work-fit', '[data-name="' + n + '"]');
+        for (const [i, n] of s.names.entries()) {
+          await click('work-fit', '[data-name="' + n + '"]');
+          // The part flies into place before the tray changes.
+          if (byHand && s.names[i + 1])
+            await p.waitForFunction(
+              (name) => document.querySelector('#instruction').textContent === name,
+              'Fit the ' + s.names[i + 1].toLowerCase() + '.',
+            );
+        }
         break;
       case 'paint':
-        await click('finish-color', '[data-color="' + (l.id % 10) + '"]');
+        // The second tap fills in the coat. A key press does it at once.
+        for (let i = 0; i < (byHand ? 2 : 1); i++)
+          await click('finish-color', '[data-color="' + (l.id % 10) + '"]');
         await click('work-finish');
         break;
       case 'plan': {
@@ -56,15 +74,16 @@ export function workshopControls(p, touch) {
       }
       case 'measure':
         await multi('work-length-plus', (boardMark(s) - s.start) * (l.id >= 31 ? 2 : 1));
-        await click('work-saw');
-        await click('work-saw');
+        for (let i = 0; i < 4; i++) await click('work-saw');
         break;
       case 'drill':
-        for (const c of holes(s)) await click('work-drill', '[data-code="' + c + '"]');
+        for (const c of holes(s))
+          for (let i = 0; i < (byHand ? 3 : 1); i++)
+            await click('work-drill', '[data-code="' + c + '"]');
         break;
       case 'angle':
         await multi('work-angle-plus', s.degrees / 5);
-        await click('work-cut');
+        for (let i = 0; i < 4; i++) await click('work-cut');
         break;
       case 'joint':
         await multi('work-pos-plus', s.pos);

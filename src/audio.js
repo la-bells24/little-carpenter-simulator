@@ -43,6 +43,51 @@ function hit(f, duration, volume, delay = 0, to = f) {
   src.start(start);
   src.stop(start + duration);
 }
+// A tool that is moving. Each call keeps it sounding a moment longer, so the
+// noise follows the player's own rhythm and fades as soon as they stop.
+const voices = {
+  sand: [3100, 0.7, 0.2],
+  saw: [1650, 1.3, 0.42],
+  paint: [850, 0.6, 0.2],
+  drill: [1250, 1, 0.17],
+};
+const loops = {};
+function loop(name) {
+  const [pitch, focus] = voices[name];
+  const gain = ctx.createGain();
+  gain.gain.value = 0;
+  gain.connect(ctx.destination);
+  const buffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  const noise = ctx.createBufferSource();
+  noise.buffer = buffer;
+  noise.loop = true;
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.frequency.value = pitch;
+  filter.Q.value = focus;
+  noise.connect(filter).connect(gain);
+  noise.start();
+  if (name === 'drill') {
+    const motor = ctx.createOscillator();
+    const soft = ctx.createBiquadFilter();
+    motor.type = 'sawtooth';
+    motor.frequency.value = 118;
+    soft.frequency.value = 900;
+    motor.connect(soft).connect(gain);
+    motor.start();
+  }
+  return gain.gain;
+}
+export function scrape(name, power = 1) {
+  if (!enabled || !ctx) return;
+  const volume = (loops[name] ??= loop(name));
+  const now = ctx.currentTime;
+  volume.cancelScheduledValues(now);
+  volume.setTargetAtTime(voices[name][2] * Math.min(1, power), now, 0.015);
+  volume.setTargetAtTime(0, now + 0.08, 0.045);
+}
 export function fx(name = 'click') {
   if (!enabled || !ctx) return;
   switch (name) {

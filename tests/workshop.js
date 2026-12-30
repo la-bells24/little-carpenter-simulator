@@ -18,8 +18,17 @@ p.on('response', (r) => {
 });
 const tap = (name) => p.locator('[data-action="' + name + '"]').tap();
 const overlay = p.locator('.birdhouse-scene canvas');
-const view = p.locator('.toy-view canvas');
-const pick = (n) => p.locator('.colors [data-color="' + n + '"]').tap();
+const view = p.locator('.toy-view canvas').first();
+const swatch = (n) => p.locator('.colors [data-color="' + n + '"]');
+// The second tap fills in the whole coat.
+const pick = async (n) => {
+  await swatch(n).tap();
+  if (await p.locator('[data-action="work-finish"]').isDisabled()) await swatch(n).tap();
+};
+const hammer = async (n) => {
+  const nail = p.locator('.target[data-index="' + n + '"]');
+  for (let i = 0; i < 4 && (await nail.count()); i++) await nail.tap();
+};
 const selected = () => p.locator('.colors [aria-pressed=true]').getAttribute('data-color');
 const ready = async (portrait) => {
   await p.waitForFunction((tall) => {
@@ -61,6 +70,9 @@ try {
   await checkNail(0, 267, 927);
   await checkNail(1, 609, 939);
   await p.locator('.target').first().tap();
+  assert.equal((await pixel(267, 840))[3], 0);
+  assert.equal(await p.locator('.target').count(), 2, 'One light tap leaves the nail half in');
+  await hammer(0);
   assert.equal((await pixel(297, 920))[3], 255);
   await p.setViewportSize({ width: 844, height: 390 });
   await ready(false);
@@ -69,10 +81,11 @@ try {
   await p.reload();
   await ready(false);
   assert.equal(await p.locator('.target').count(), 1);
-  await tap('work-nail');
+  await hammer(1);
   await p.waitForSelector('.job-paint');
   await ready(false);
-  assert.equal(await selected(), '0');
+  assert.equal(await p.locator('.colors [aria-pressed=true]').count(), 0);
+  assert.equal((await pixel(1150, 215))[3], 255, 'The roof starts as bare pine');
   const colors = new Set();
   for (let index = 0; index < 10; index++) {
     await pick(index);

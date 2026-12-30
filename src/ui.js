@@ -45,6 +45,8 @@ const paths = {
   drill: '<path d="M3 4h14v8H3zm14 2h3v4h-3m3-2h3M6 12 4 21h6l2-9M6 7h4"/>',
   joint: '<path d="M3 4h7v5h4V4h7v16h-7v-5h-4v5H3zM12 9v6"/>',
   brace: '<path d="M3 4h18v16H3zM3 20 21 4M3 4l18 16"/>',
+  finger:
+    '<path fill="#fff8e6" d="M9 12V4.4a1.6 1.6 0 0 1 3.2 0V10l5 1.1a2.4 2.4 0 0 1 1.9 2.7l-.7 4.4A3.4 3.4 0 0 1 15 21h-3.6a3.4 3.4 0 0 1-2.7-1.3L5 14.8c-1-1.3.8-2.9 2-1.9Z"/>',
   plan: '<path d="M3 3h18v5H3zM3 10h12v4H3zM3 16h18v5H3zM11 3v5m-3 2v4m7 2v5"/>',
 };
 

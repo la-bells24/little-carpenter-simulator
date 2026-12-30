@@ -46,7 +46,8 @@ function rgb(hex) {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 function material(m, color) {
-  if (m === 'paint') return finishes[color][1];
+  // Color -1 is bare wood, before the first coat of paint.
+  if (m === 'paint') return color < 0 ? paints.pine : finishes[color][1];
   if (m === 'accent') return color === 2 || color === 7 ? paints.teal : paints.yellow;
   return paints[m] || m;
 }

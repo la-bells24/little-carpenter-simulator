@@ -49,8 +49,13 @@ async function pageShown(n) {
 async function finishBirdhouse() {
   if (await item('work-again').count()) await tap('work-again');
   else await p.goto(url + '#level/1');
-  await tap('work-nail');
-  await tap('work-nail');
+  // Light taps with a hammer, then a second tap to fill in the whole coat.
+  for (const n of [0, 1]) {
+    const nail = p.locator('.target[data-index="' + n + '"]');
+    await nail.waitFor();
+    for (let i = 0; i < 4 && (await nail.count()); i++) await nail.tap();
+  }
+  await tap('finish-color');
   await tap('finish-color');
   await tap('work-finish');
   await p.waitForSelector('.victory');
@@ -102,7 +107,7 @@ try {
   await p.evaluate(() => window.bookClosed);
   assert.match(
     await p.evaluate(() => window.lastSpeech),
-    /Tap both nails/,
+    /Hammer both nails/,
     'Closing the story should leave the new instructions playing.',
   );
   await tap('home');

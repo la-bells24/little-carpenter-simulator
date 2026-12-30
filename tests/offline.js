@@ -24,10 +24,17 @@ try {
   await context.setOffline(true);
   await p.reload();
   await p.locator('.play').click();
-  await p.locator('.target').first().click();
+  const hammer = async (index) => {
+    const nail = p.locator('.target[data-index="' + index + '"]');
+    for (let i = 0; i < 4 && (await nail.count()); i++) await nail.click();
+  };
+  await p.waitForSelector('.target');
+  await hammer(0);
   await p.reload();
-  await p.locator('.target').click();
-  await p.locator('.swatch').first().click();
+  await p.waitForSelector('.target');
+  await hammer(1);
+  // The second tap fills in the whole coat.
+  await p.locator('.swatch').first().dblclick();
   await p.locator('[data-action="work-finish"]').click();
   await p.waitForSelector('.victory');
   await p.locator('[data-action="try-it"]').click();
@@ -47,7 +54,7 @@ try {
   await p.locator('[data-action="practice-tools"]').click();
   await p.locator('.tool-pick[data-type="paint"]').click();
   await p.waitForSelector('.job-paint');
-  await p.locator('.swatch').first().click();
+  await p.locator('.swatch').first().dblclick();
   await p.locator('[data-action="work-finish"]').click();
   await p.waitForSelector('.practice-done');
   assert.deepEqual(

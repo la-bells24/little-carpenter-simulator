@@ -8,13 +8,26 @@ Help Chip make 50 wooden projects. Start with a birdhouse, take on a Ferris whee
 
 ## How to play
 
-**Begin a build** starts with the birdhouse. Tap the two brass nails, then pick one of ten roof colors. Drag the house or use the arrows to turn it in 3D. Tap **Paint view** to return to the close-up and **Finish** to put it on your shelf.
+**Begin a build** starts with the birdhouse. Hold a brass nail to lift the hammer and let go to hit it. Pick one of ten roof colors and brush the paint on. When the roof is done, drag the house or use the arrows to turn it in 3D. Tap **Paint view** to return to the close-up and **Finish** to put it on your shelf.
+
+You do the work with your own hands, by mouse or finger:
+
+- **Hammer:** hold longer for a harder hit. Light taps work too, but take a few more.
+- **Fit:** drag a part to its place. It clicks in when it's close.
+- **Sand:** rub until the scratches are gone.
+- **Saw:** set the mark, tap **Saw** or **Cut**, then rub back and forth until the end drops off.
+- **Drill:** press and hold until the drill goes through.
+- **Join:** slide the tab up or down, pull its edge to size it and push it in.
+- **Brace:** pull a brace from corner to corner, then push the frame to see if it wobbles.
+- **Paint:** dip the brush in a color and rub it over the wood. Tap the color again to fill in the rest.
+
+A small moving hand shows what to do until you try it. Every tool also works with single taps.
 
 **Continue** takes you to the next project. **Resume** opens your unfinished work. **Levels** lets you start anywhere. The light bulb gives you a hint. Tap the little speaker by the instructions to hear them where your browser has a voice.
 
 | Group | What you'll do | Try a project |
 | --- | --- | --- |
-| 1–10 · Novice | Tap nails, fit pieces and sand rough patches. | [Birdhouse](https://la-bells24.github.io/little-carpenter-simulator/#level/1) |
+| 1–10 · Novice | Hammer nails, fit pieces and sand rough patches. | [Birdhouse](https://la-bells24.github.io/little-carpenter-simulator/#level/1) |
 | 11–20 · Apprentice | Use a ruler and set the angle of a cut. | [Toy airplane](https://la-bells24.github.io/little-carpenter-simulator/#level/12) |
 | 21–30 · Carpenter | Plan pieces from whole boards and brace frames. | [Footbridge](https://la-bells24.github.io/little-carpenter-simulator/#level/24) |
 | 31–40 · Expert | Work in half centimeters and mirror drilling patterns. | [Windmill](https://la-bells24.github.io/little-carpenter-simulator/#level/40) |
@@ -32,12 +45,12 @@ There are 321 steps in total. Get one star for finishing, one for avoiding mista
 
 **Free Build** lets you invent your own toys with eight kinds of blocks and ten finishes. Start from a clear board or choose a cottage, truck or castle with the **+** button. Tap the board to place a part. A wide piece spans three squares, centered where you tap. Tap a piece to build higher. Choose the eraser to remove a piece. Save up to 12 designs per player.
 
-On a keyboard, use Tab to move between controls. Press Enter or Space to use them. Arrow keys move the pencil and angle pointer, turn finished toys or choose squares on the Free Build board. Enter adds a block and Delete removes one. Esc closes a menu or goes home.
+On a keyboard, use Tab to move between controls. Press Enter or Space to use them. A few presses finish a nail, a cut or a hole. Arrow keys move the pencil and angle pointer, turn finished toys or choose squares on the Free Build board. Enter adds a block and Delete removes one. Esc closes a menu or goes home.
 
 ## For families
 
 - Choose the player picture for up to six separate profiles. Pick a nickname. Profiles, stars, work in progress and designs stay in this browser. Clearing site data removes them. Private browsing may discard them when the window closes.
-- After the first online visit finishes caching the game, you can play offline in browsers that support service workers. Read-aloud depends on your device's voices. Settings lets you mute tool sounds or choose **Less motion**. With less motion on, **Try it** moves a toy one step per tap. The slider still works.
+- After the first online visit finishes caching the game, you can play offline in browsers that support service workers. Read-aloud depends on your device's voices. Settings lets you mute tool sounds or choose **Less motion**, which also turns off the moving hand and vibration. With less motion on, **Try it** moves a toy one step per tap. The slider still works.
 - This is a pretend workshop. Ask an adult to help with real tools. Dimensions, cut allowances and connections are simplified for the puzzles. These toys are not construction plans.
 
 ## Run and test
@@ -49,12 +62,14 @@ Run `npm start` with Python 3 installed and visit [the local game](http://127.0.
 1. Use Node 22 or newer. Run `npm test` to verify the models, cut lists, answers, progress rules and offline file list.
 2. Install browser test tools with `npm ci` and `npx playwright install chromium`. You can set `CHROMIUM_PATH` to an existing Chromium executable.
 3. Run `npm run test:browser` to play all 50 levels, try the toys, unlock the story, download the certificate and check offline play. The tests start their own temporary server under the GitHub Pages subpath. Set `URL` to a published URL ending in a slash to test it instead. For Firefox, run `npx playwright install firefox` followed by `ENGINE=firefox npm run test:browser`.
-4. For a phone playthrough, run `SIZE=390x844 TOUCH=1 node tests/play.js`. Set `FIRST` and `LAST` to test a range. Run `ALL_PRACTICE=1 node tests/practice.js` to try all 321 practice exercises.
+4. For a phone playthrough, run `SIZE=390x844 TOUCH=1 node tests/play.js`. Set `FIRST` and `LAST` to test a range. Run `STEP=nail,paint node tests/hands.js` to try single tools with real mouse and finger movements. Run `ALL_PRACTICE=1 node tests/practice.js` to try all 321 practice exercises.
 5. After changing runtime files, run `npm run cache` and commit the updated `offline-files.js` with your changes.
 
 ## Inside the workshop
 
 The [project plans](src/levels.js) and [3D models](src/models.js) share named parts. The [renderer](src/render.js) draws the wooden pieces, lighting, contact shadows and picking map on a canvas. It works without WebGL. The [motion code](src/motion.js) moves each part around its own hinge, axle or track. The [puzzles](src/puzzles.js) include a packing solver that can find a next move or spot a dead end with the player's current pieces.
+
+The [hand tools](src/hands.js) follow the mouse or finger. The [bench](src/bench.js), [assembly](src/assembly.js) and [painting](src/painting.js) steps decide how much work each movement does. The [brush strokes](src/brushwork.js) show new paint only where the brush has been.
 
 The [birdhouse close-up](src/birdhouse.js) uses separate portrait and landscape images. Its canvas draws each nail as it goes in and changes the paint on the roof, in the tin and on the brush. Turning the house opens its 3D model. All 50 projects and Free Build share a pine texture, lighting and shadows.
 

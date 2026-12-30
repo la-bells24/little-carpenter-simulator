@@ -2,6 +2,7 @@
 // paint layer and the buttons share one frame when the viewport changes.
 import { $, clamp } from './ui.js';
 import { finishes } from './render.js';
+import { brushwork, layer, sheet } from './brushwork.js';
 
 const wide = {
   nails: [
@@ -45,9 +46,10 @@ export function scene(paint) {
   </div>`;
 }
 
-// A driven nail has a shorter shadow and sits flush with the board.
-// Follow the vertical grain across the space left by the protruding shaft.
-function drive(ctx, img, [x, y, endX, endY]) {
+// A driven nail has a shorter shadow and sits flush with the board. On the
+// way in, the head slides along its own shaft. Follow the vertical grain
+// across the space left by the protruding nail.
+function drive(ctx, img, [x, y, endX, endY], depth) {
   const w = 90,
     h = 90;
   ctx.save();
@@ -64,68 +66,217 @@ function drive(ctx, img, [x, y, endX, endY]) {
   ctx.fillRect(0, 0, w, h);
   ctx.restore();
 
+  const size = 1.4 - 0.4 * depth;
+  const headX = x + (endX - x) * depth,
+    headY = y + (endY - y) * depth;
   ctx.save();
+  if (depth < 1) {
+    ctx.beginPath();
+    ctx.moveTo(endX, endY);
+    ctx.lineTo(headX, headY);
+    ctx.lineCap = 'round';
+    ctx.shadowColor = '#48200090';
+    ctx.shadowOffsetY = 6;
+    ctx.shadowBlur = 6;
+    ctx.lineWidth = 13;
+    ctx.strokeStyle = '#7a4a10';
+    ctx.stroke();
+    ctx.shadowColor = 'transparent';
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = '#e8b750';
+    ctx.stroke();
+  }
   ctx.beginPath();
-  ctx.ellipse(endX, endY, 15, 16, -0.24, 0, 2 * Math.PI);
+  ctx.ellipse(headX, headY, 15 * size, 16 * size, -0.24, 0, 2 * Math.PI);
   ctx.shadowColor = '#482000bc';
   ctx.shadowOffsetY = 4;
   ctx.shadowBlur = 5;
   ctx.fillStyle = '#6b320d';
   ctx.fill();
   ctx.clip();
-  ctx.drawImage(img, x - 22, y - 23, 44, 47, endX - 15, endY - 16, 30, 32);
+  ctx.drawImage(
+    img,
+    x - 22,
+    y - 23,
+    44,
+    47,
+    headX - 15 * size,
+    headY - 16 * size,
+    30 * size,
+    32 * size,
+  );
   ctx.restore();
 }
 
 // Only the red pigment changes. Keep the grain, highlights, brass pins,
-// metal rim and surrounding wood. Sample the original once, never a repaint.
-function paintArea(ctx, img, x, y, w, h) {
-  ctx.drawImage(img, x, y, w, h, x, y, w, h);
-  const area = ctx.getImageData(x, y, w, h);
-  const source = area.data.slice();
-  const data = area.data;
-  for (let i = 0; i < data.length; i += 4) {
-    const red = source[i] - source[i + 1];
-    const warmth = source[i + 1] - source[i + 2];
-    data[i + 3] = 255 * clamp((red - 2.2 * Math.max(warmth, 0) - 5) / 22, 0, 1);
-  }
-  return (r, g, b) => {
-    for (let i = 0; i < data.length; i += 4) {
-      if (!data[i + 3]) continue;
-      const intensity = Math.min(source[i] / 192, (source[i] - source[i + 1]) / 138);
-      const light = source[i] - 192 * intensity;
-      data[i] = intensity * r + light;
-      data[i + 1] = intensity * g + light;
-      data[i + 2] = intensity * b + light;
-    }
-    ctx.putImageData(area, x, y);
+// metal rim and surrounding wood.
+function shade(color) {
+  const n = parseInt(finishes[color][1].slice(1), 16);
+  return [n >> 16, (n >> 8) & 255, n & 255];
+}
+const pigment = (r, g, b) => clamp((r - g - 2.2 * Math.max(g - b, 0) - 5) / 22, 0, 1);
+function recolor(r, g, [red, green, blue]) {
+  const intensity = Math.min(r / 192, (r - g) / 138);
+  const light = r - 192 * intensity;
+  return [intensity * red + light, intensity * green + light, intensity * blue + light];
+}
+
+// How bright red paint in one photo becomes bare pine as in the other.
+const pine = [
+  [0, 0, 0, 0],
+  [93, 175, 108, 50],
+  [127, 214, 150, 88],
+  [198, 230, 189, 147],
+  [255, 250, 218, 182],
+];
+const bareWood = Array.from({ length: 256 }, (_, r) => {
+  const i = Math.max(
+    1,
+    pine.findIndex(([at]) => at >= r),
+  );
+  const [from, to] = [pine[i - 1], pine[i]];
+  const t = (r - from[0]) / (to[0] - from[0]);
+  return [1, 2, 3].map((k) => from[k] + (to[k] - from[k]) * t);
+});
+
+// Sample the original once, never a repaint. The photo already has color 0.
+function paintArea(img, x, y, w, h) {
+  const original = sheet(w, h);
+  const ctx = original.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(img, x, y, w, h, 0, 0, w, h);
+  const { data } = ctx.getImageData(0, 0, w, h);
+  const amount = (i) => pigment(data[i], data[i + 1], data[i + 2]);
+  const made = new Map();
+  return {
+    x,
+    y,
+    points(gap) {
+      const list = [];
+      for (let v = 0; v < h; v += gap)
+        for (let u = 0; u < w; u += gap)
+          if (amount(4 * (v * w + u)) > 0.8) list.push([x + u, y + v]);
+      return list;
+    },
+    tint(color) {
+      if (made.has(color)) return made.get(color);
+      const bare = color < 0;
+      const rgb = bare ? null : shade(color);
+      const out = new ImageData(w, h);
+      for (let i = 0; i < data.length; i += 4) {
+        const alpha = amount(i);
+        if (!alpha) continue;
+        const r = data[i];
+        const c = bare
+          ? bareWood[r]
+          : color
+            ? recolor(r, data[i + 1], rgb)
+            : data.subarray(i, i + 3);
+        out.data.set([c[0], c[1], c[2], 255 * alpha], i);
+      }
+      const canvas = sheet(w, h);
+      canvas.getContext('2d').putImageData(out, 0, 0);
+      made.set(color, canvas);
+      return canvas;
+    },
   };
+}
+
+// Dip the red bristles in the picture of a brush into another color.
+export function dye(picture, color) {
+  const source = picture.source || picture;
+  if (!source.naturalWidth) {
+    source.onload = () => dye(picture, color);
+    return;
+  }
+  const { naturalWidth: w, naturalHeight: h } = source;
+  const canvas = sheet(w, h);
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(source, 0, 0);
+  if (color > 0) {
+    const area = ctx.getImageData(0, 0, w, h);
+    const { data } = area;
+    const rgb = shade(color);
+    for (let i = 0; i < data.length; i += 4) {
+      const k = data[i + 3] && pigment(data[i], data[i + 1], data[i + 2]);
+      if (!k) continue;
+      const c = recolor(data[i], data[i + 1], rgb);
+      for (let j = 0; j < 3; j++) data[i + j] += (c[j] - data[i + j]) * k;
+    }
+    ctx.putImageData(area, 0, 0);
+  }
+  canvas.source = source;
+  picture.replaceWith(canvas);
 }
 
 export function birdhouse(stage, work) {
   const frame = $('.birdhouse-scene', stage);
   const img = $('img', frame);
-  const ctx = $('canvas', frame).getContext('2d', { willReadFrequently: true });
-  const canvas = ctx.canvas;
-  let areas;
+  const canvas = $('canvas', frame);
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  let areas,
+    dipped = -1,
+    strokes = null;
   function update() {
     if (!img.complete || !img.naturalWidth) return;
     if (canvas.width !== img.naturalWidth || canvas.height !== img.naturalHeight) {
       canvas.width = img.naturalWidth;
       canvas.height = img.naturalHeight;
-      areas = null;
+      areas = strokes = null;
     }
     const view = canvas.width < canvas.height ? tall : wide;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     if (work.done) {
-      for (const index of work.done) drive(ctx, img, view.nails[index]);
-    } else if (work.color > 0) {
-      areas ??= view.paint.map((box) => paintArea(ctx, img, ...box));
-      const rgb = parseInt(finishes[work.color][1].slice(1), 16);
-      for (const paint of areas) paint(rgb >> 16, (rgb >> 8) & 255, rgb & 255);
+      for (const [index, nail] of view.nails.entries()) {
+        const depth = work.done.includes(index) ? 1 : work.depth?.[index] || 0;
+        if (depth) drive(ctx, img, nail, depth);
+      }
+      return;
     }
+    areas ??= view.paint.map((box) => paintArea(img, ...box));
+    const [roof, ...tin] = areas;
+    const active = dipped < 0 ? work.color : dipped;
+    if (active > 0) for (const a of tin) ctx.drawImage(a.tint(active), a.x, a.y);
+    if (work.color) ctx.drawImage(roof.tint(work.color), roof.x, roof.y);
+    if (strokes) layer(ctx, strokes.mask, roof.tint(dipped), roof.x, roof.y);
   }
   img.onload = update;
   update();
-  return update;
+  return {
+    update,
+    // Put a color on the brush and in the tin.
+    load(color) {
+      dipped = color;
+      update();
+    },
+    wipe() {
+      dipped = -1;
+      strokes = null;
+    },
+    // The middle of the roof on the screen, for the moving hand.
+    roof() {
+      const b = canvas.getBoundingClientRect();
+      const [x, y, w, h] = (canvas.width < canvas.height ? tall : wide).paint[0];
+      const at = (u, v) => [
+        b.left + ((x + w * u) * b.width) / canvas.width,
+        b.top + ((y + h * v) * b.height) / canvas.height,
+      ];
+      return [...at(0.5, 0.35), ...at(0.8, 0.7)];
+    },
+    coat(color) {
+      if (!areas) return null;
+      dipped = color;
+      const { width, height } = canvas;
+      const radius = width < height ? 78 : 70;
+      const work = (strokes = brushwork(width, height, areas[0].points(9), radius));
+      return {
+        ...work,
+        show: update,
+        valid: () => strokes === work && stage.isConnected && canvas.offsetParent !== null,
+        place(x, y) {
+          const b = canvas.getBoundingClientRect();
+          return [((x - b.left) * width) / b.width, ((y - b.top) * height) / b.height];
+        },
+      };
+    },
+  };
 }

@@ -40,13 +40,15 @@ export function initial(step) {
     case 'paint':
       return { color: -1 };
     case 'nail':
-    case 'sand':
     case 'drill':
+      // How far each nail or hole has gone in, from 0 to 1.
+      return { done: [], depth: {} };
+    case 'sand':
       return { done: [] };
     case 'measure':
       return { value: step.start, strokes: 0 };
     case 'angle':
-      return { value: 0 };
+      return { value: 0, strokes: 0 };
     case 'fit':
       return { count: 0 };
     case 'brace':
@@ -59,6 +61,7 @@ export function initial(step) {
       throw Error('Unknown step');
   }
 }
+// Strokes are 0 while marking, 1 with the saw on the line and 2 after the cut.
 export function newDraft(l, step = 0) {
   return { step, work: initial(l.steps[step]), misses: 0, usedHint: false, guide: false };
 }

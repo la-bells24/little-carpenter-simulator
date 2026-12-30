@@ -70,8 +70,8 @@ export function turntable(canvas, parts, options = {}) {
     framePoints,
     layer;
   const paint = (fast = false) => {
-    if (canvas.isConnected && !options.hidden?.())
-      draw(canvas, shown, {
+    if (canvas.isConnected && !options.hidden?.()) {
+      const view = draw(canvas, shown, {
         ...options,
         frame: parts,
         framePoints,
@@ -81,8 +81,11 @@ export function turntable(canvas, parts, options = {}) {
         color,
         fast,
       });
+      options.onDraw?.(view);
+    }
   };
   function turn(dx, dy = 0, fast = false) {
+    if (options.locked?.()) return;
     if (dx || dy) options.onTurn?.();
     yaw += dx;
     pitch = clamp(pitch + dy, -0.62, 1.24);
@@ -94,7 +97,7 @@ export function turntable(canvas, parts, options = {}) {
   canvas.tabIndex = 0;
   canvas.classList.add('spin');
   canvas.onpointerdown = (e) => {
-    if (!e.isPrimary) return;
+    if (!e.isPrimary || options.locked?.()) return;
     origin = [e.clientX, e.clientY];
     canvas.setPointerCapture(e.pointerId);
   };

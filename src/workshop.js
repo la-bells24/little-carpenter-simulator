@@ -8,7 +8,8 @@ import { spinButtons } from './turntable.js';
 import { finishedToy } from './playtime.js';
 import { pages } from './story.js';
 import { remember, mastered, practiceResult } from './practice.js';
-import { nail, fit, paint } from './assembly.js';
+import { nail, fit } from './assembly.js';
+import { paint } from './painting.js';
 import { sand, measure, angle, drill, joint, plan, brace } from './bench.js';
 
 const tasks = { nail, fit, paint, sand, measure, angle, drill, joint, plan, brace };
@@ -116,7 +117,7 @@ export function startWorkshop({ app, state, player, level, save, go, pop, practi
     $('.guide').classList.toggle('error', bad);
     alertTimer = setTimeout(() => message(), 3100);
   }
-  function check() {
+  function check(pause = 540) {
     if (locked) return;
     if (!ready(level, draft)) return save();
     locked = true;
@@ -134,16 +135,8 @@ export function startWorkshop({ app, state, player, level, save, go, pop, practi
         if (!advance(level, draft)) return;
         mount();
       },
-      document.body.classList.contains('calm') ? 80 : 540,
+      document.body.classList.contains('calm') ? 80 : pause,
     );
-  }
-  function tool(name, x, y) {
-    const overlay = document.createElement('div');
-    overlay.className = 'tool-hit ' + name;
-    overlay.style.cssText = 'left:' + x + 'px;top:' + y + 'px';
-    overlay.innerHTML = art(name);
-    $('#effects').append(overlay);
-    setTimeout(() => overlay.remove(), 460);
   }
   function mount() {
     stop();
@@ -160,6 +153,11 @@ export function startWorkshop({ app, state, player, level, save, go, pop, practi
       heading() +
       `<section class="station job-${step.type}" data-level="${id}" aria-label="${stepNames[step.type]}"></section>`;
     const stage = $('.station');
+    // A long press belongs to the tool, not to the browser's menu.
+    stage.oncontextmenu = (e) => e.preventDefault();
+    // After a quick flick, phones ignore taps for a moment: they expect the
+    // page to be gliding. Nothing glides here, so the next tap must count.
+    stage.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
     ctx = {
       level,
       step,
@@ -173,7 +171,6 @@ export function startWorkshop({ app, state, player, level, save, go, pop, practi
       message,
       feedback,
       check,
-      tool,
       done: practice ? check : complete,
       miss: (text) => feedback(text, true),
       hinted: () => draft.guide,

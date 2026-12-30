@@ -1,0 +1,380 @@
+// Use every tool the way a player does: hold, rub, push and drag with a mouse
+// and with a finger. No keyboard shortcuts and no answers through the buttons.
+import assert from 'node:assert/strict';
+import { launch } from './server.js';
+import { levels } from '../src/levels.js';
+import { newDraft, holes, boardMark, braceDirection, solvePlan, orderFor } from '../src/puzzles.js';
+import { fresh, key } from '../src/store.js';
+
+const shots = process.env.SHOTS; // A folder for pictures taken in the middle of a move.
+const { browser, url, close } = await launch();
+const chromium = browser.browserType().name() === 'chromium';
+
+async function player(mode, viewport) {
+  const touch = mode === 'touch';
+  const context = await browser.newContext({
+    viewport,
+    hasTouch: touch,
+    reducedMotion: 'no-preference',
+  });
+  const p = await context.newPage();
+  const errors = [];
+  p.on('pageerror', (e) => errors.push(e.message));
+  p.setDefaultTimeout(8000);
+  const cdp = touch && (await context.newCDPSession(p));
+  const finger = (type, points) =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y]) => ({ x, y })) });
+  let at;
+  const down = async (x, y) => {
+    at = [x, y];
+    if (touch) return finger('touchStart', [at]);
+    await p.mouse.move(x, y);
+    await p.mouse.down();
+  };
+  const to = async (x, y, steps = 8) => {
+    const [a, b] = at;
+    for (let i = 1; i <= steps; i++) {
+      const next = [a + ((x - a) * i) / steps, b + ((y - b) * i) / steps];
+      if (touch) await finger('touchMove', [next]);
+      else await p.mouse.move(...next);
+    }
+    at = [x, y];
+    // The browser delivers finger movements once per frame.
+    if (touch) await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => setTimeout(r))));
+  };
+  const up = () => (touch ? finger('touchEnd', []) : p.mouse.up());
+  const el = (name, extra = '') => p.locator(`[data-action="${name}"]${extra}`).first();
+  const press = (name, extra) => (touch ? el(name, extra).tap() : el(name, extra).click());
+  const box = async (loc) => (typeof loc === 'string' ? p.locator(loc).first() : loc).boundingBox();
+  const mid = async (loc) => {
+    const b = await box(loc);
+    return [b.x + b.width / 2, b.y + b.height / 2];
+  };
+  const draft = (id) =>
+    p.evaluate(([k, id]) => JSON.parse(localStorage.getItem(k)).players[0].drafts[id], [key, id]);
+  async function open(id, type) {
+    const l = levels[id - 1];
+    const state = fresh();
+    const step = l.steps.findIndex((s) => s.type === type);
+    state.players[0].drafts[id] = newDraft(l, step);
+    // Leave the last level first, so that it cannot save over the new one.
+    await p.goto(url + '?hands#home');
+    await p.evaluate(([k, s]) => localStorage.setItem(k, JSON.stringify(s)), [key, state]);
+    await p.goto(url + '?hands=' + id + type + '#level/' + id);
+    await p.waitForSelector('.job-' + type);
+    await p.waitForTimeout(250); // The step fades in.
+    return l.steps[step];
+  }
+  // Has the current step been finished? The next one opens soon after.
+  const isDone = ([k, id, type]) => {
+    if (!document.querySelector('.job-' + type + ':not(.solved)')) return true;
+    return !!JSON.parse(localStorage.getItem(k)).players[0].drafts[id]?.work.confirmed;
+  };
+  const done = (id, type) => p.evaluate(isDone, [key, id, type]);
+  const solved = async (id, type) => {
+    try {
+      await p.waitForFunction(isDone, [key, id, type]);
+    } catch {
+      throw Error(mode + ': ' + type + ' was not solved: ' + (await p.locator('.guide').innerText()));
+    }
+    const d = await draft(id);
+    if (d) assert.equal(d.misses, 0, type + ' counted a mistake');
+  };
+  const snap = (name) =>
+    shots && p.screenshot({ path: `${shots}/${viewport.width}-${mode}-${name}.png` });
+  await p.goto(url);
+  return { p, down, to, up, press, el, box, mid, draft, open, done, solved, snap, errors, context };
+}
+
+async function rub(g, from, to, times) {
+  await g.down(...from);
+  for (let i = 0; i < times; i++) await g.to(...(i % 2 ? from : to));
+}
+
+const plays = {
+  async nail(g) {
+    await g.open(1, 'nail');
+    const nail = g.p.locator('.target[data-index="0"]');
+    await g.down(...(await g.mid(nail)));
+    await g.p.waitForTimeout(350);
+    await g.snap('nail-lift');
+    await g.p.waitForTimeout(400);
+    await g.up();
+    assert.deepEqual((await g.draft(1)).work.done, [0], 'A full swing drives the nail home');
+    const other = g.p.locator('.target[data-index="1"]');
+    for (let i = 0; !(await g.done(1, 'nail')); i++) {
+      assert.ok(i < 3, 'Three light taps drive a nail');
+      await g.down(...(await g.mid(other)));
+      await g.up();
+      if (!i) await g.snap('nail-tap');
+    }
+    await g.solved(1, 'nail');
+    // Numbered nails still have to go in order.
+    const id = levels.find((l) => l.id > 13 && l.steps.some((s) => s.type === 'nail') && orderFor(l).length === 4).id;
+    await g.open(id, 'nail');
+    await g.down(...(await g.mid(`.target[data-index="${orderFor(levels[id - 1])[1]}"]`)));
+    await g.up();
+    assert.equal((await g.draft(id)).misses, 1);
+  },
+  async fit(g) {
+    const s = await g.open(2, 'fit');
+    // A wrong part, or the right one dropped outside, goes back to the tray.
+    const part = (n) => g.p.locator(`.piece[data-name="${n}"]`);
+    await g.down(...(await g.mid(part(s.names[0]))));
+    const { width, height } = g.p.viewportSize();
+    await g.to(width - 5, height - 5);
+    await g.up();
+    await g.p.waitForSelector('.carried', { state: 'hidden' });
+    assert.equal((await g.draft(2)).work.count, 0);
+    for (const [i, n] of s.names.entries()) {
+      const spot = await g.mid('.socket');
+      await g.down(...(await g.mid(part(n))));
+      await g.to(spot[0] + 90, spot[1] + 60);
+      if (!i) await g.snap('fit-carry');
+      await g.to(spot[0] + 12, spot[1] + 9);
+      assert.equal(await g.p.locator('.carried.snapped').count(), 1);
+      await g.up();
+      await g.p.waitForFunction(
+        ([k, n]) => JSON.parse(localStorage.getItem(k)).players[0].drafts[2].work.count === n,
+        [key, i + 1],
+      );
+    }
+    await g.solved(2, 'fit');
+    // Turning the toy moves the blue spot with it.
+    await g.open(13, 'fit');
+    const before = await g.mid('.socket');
+    const c = await g.mid('.toy-view');
+    await g.down(c[0], c[1]);
+    await g.to(c[0] + 90, c[1]);
+    await g.up();
+    await g.p.waitForTimeout(200);
+    assert.notDeepEqual(await g.mid('.socket'), before);
+  },
+  async sand(g) {
+    const s = await g.open(8, 'sand');
+    const b = await g.box('.scuffs');
+    for (let r = 0; r < s.rows; r++) {
+      const y = b.y + (b.height * (r + 0.5)) / s.rows;
+      await rub(g, [b.x + 4, y], [b.x + b.width - 4, y], 1);
+      if (!r) {
+        assert.equal(await g.p.locator('.smooth').count(), 0, 'One pass is not enough');
+        await g.snap('sand');
+      }
+      for (let i = 0; i < 4 && !(await g.done(8, 'sand')); i++)
+        await g.to(i % 2 ? b.x + b.width - 4 : b.x + 4, y);
+      await g.up();
+    }
+    await g.solved(8, 'sand');
+  },
+  async measure(g) {
+    const s = await g.open(12, 'measure');
+    const b = await g.box('.work-ruler');
+    const x = b.x + (b.width * boardMark(s)) / s.max;
+    await g.down(b.x + 5, b.y + 20);
+    await g.to(x, b.y + 25);
+    await g.up();
+    assert.equal((await g.draft(12)).work.value, boardMark(s));
+    await g.press('work-saw');
+    await rub(g, [x - 22, b.y + 60], [x + 22, b.y + 10], 3);
+    await g.snap('measure-saw');
+    assert.equal(await g.p.locator('.station.solved').count(), 0);
+    for (let i = 0; i < 12 && !(await g.done(12, 'measure')); i++)
+      await g.to(...(i % 2 ? [x + 22, b.y + 10] : [x - 22, b.y + 60]));
+    await g.p.waitForTimeout(120);
+    await g.snap('measure-cut');
+    await g.up();
+    await g.solved(12, 'measure');
+  },
+  async angle(g) {
+    const s = await g.open(16, 'angle');
+    const b = await g.box('.protractor svg');
+    const spot = (a, r) => {
+      const t = (a * Math.PI) / 180;
+      return [
+        b.x + ((50 + r * Math.sin(t)) * b.width) / 283,
+        b.y + ((226 - r * Math.cos(t)) * b.height) / 263,
+      ];
+    };
+    await g.down(...spot(2, 150));
+    await g.to(...spot(s.degrees, 150));
+    await g.up();
+    assert.equal((await g.draft(16)).work.value, s.degrees);
+    await g.press('work-cut');
+    await rub(g, spot(s.degrees, 50), spot(s.degrees, 125), 3);
+    await g.snap('angle-saw');
+    for (let i = 0; i < 12 && !(await g.done(16, 'angle')); i++)
+      await g.to(...spot(s.degrees, i % 2 ? 125 : 50));
+    await g.p.waitForTimeout(80);
+    await g.snap('angle-cut');
+    await g.up();
+    await g.solved(16, 'angle');
+  },
+  async drill(g) {
+    const s = await g.open(11, 'drill');
+    const [first, ...rest] = holes(s);
+    const at = (c) => g.mid(`.pilot[data-code="${c}"]`);
+    await g.down(...(await at(first)));
+    await g.p.waitForTimeout(150);
+    await g.up();
+    const part = (await g.draft(11)).work;
+    assert.ok(part.depth[first] > 0.3 && !part.done.length, 'A half-drilled hole stays');
+    for (const c of [first, ...rest]) {
+      await g.down(...(await at(c)));
+      if (c !== first) await g.snap('drill');
+      await g.p.waitForSelector(`.pilot.drilled[data-code="${c}"]`);
+      await g.up();
+    }
+    await g.solved(11, 'drill');
+  },
+  async joint(g) {
+    const s = await g.open(16, 'joint');
+    const b = await g.box('.joinery');
+    const unit = b.height / s.size;
+    let [x, y] = await g.mid('.grip');
+    await g.down(x, y);
+    await g.to(x, y + unit * (s.width - 1));
+    await g.up();
+    assert.equal((await g.draft(16)).work.width, s.width);
+    // Push it in at the wrong height. It bumps once and springs back.
+    [x, y] = await g.mid('.tongue');
+    await g.down(x - 8, y - 6);
+    await g.to(x + 160, y - 6, 12);
+    await g.up();
+    assert.equal((await g.draft(16)).misses, 1);
+    await g.p.waitForTimeout(300);
+    [x, y] = await g.mid('.tongue');
+    await g.down(x - 8, y - 6);
+    await g.to(x - 8, y - 6 + unit * s.pos);
+    assert.equal(await g.p.locator('#value-pos').innerText(), String(s.pos));
+    // Carry straight on into a push.
+    await g.to(x + 60, y - 6 + unit * s.pos);
+    await g.snap('joint');
+    await g.to(x + 60 + b.width * 0.4, y - 6 + unit * s.pos);
+    await g.up();
+    await g.p.waitForSelector('.joined, .job-brace, .job-fit, .job-paint, .job-nail');
+    assert.equal((await g.draft(16)).misses, 1);
+  },
+  async brace(g) {
+    const s = await g.open(24, 'brace');
+    const n = s.bays + 1;
+    const push = async (name) => {
+      const f = await g.box('.frame');
+      const y = f.y + 2;
+      const x = f.x + f.width / (2 * s.bays);
+      await g.down(x, y);
+      await g.to(x + 90, y);
+      if (name) await g.snap(name);
+      await g.up();
+    };
+    await push('brace-wobble');
+    assert.match(await g.p.locator('#tip').innerText(), /wobbles/);
+    await g.p.waitForTimeout(500);
+    for (let i = 0; i < s.bays; i++) {
+      const [a, b] = braceDirection(s, i) === 'down' ? [i, i + 1 + n] : [n + i, i + 1];
+      const peg = (k) => g.mid(`.bolt[data-bolt="${k}"]`);
+      const end = await peg(b);
+      await g.down(...(await peg(a)));
+      const from = await peg(a);
+      await g.to((from[0] + end[0]) / 2, (from[1] + end[1]) / 2);
+      if (!i) await g.snap('brace-pull');
+      await g.to(end[0] + 6, end[1] - 5);
+      await g.up();
+    }
+    await push();
+    await g.solved(24, 'brace');
+  },
+  async plan(g) {
+    const s = await g.open(24, 'plan');
+    const slots = solvePlan(s);
+    const row = (b) => g.mid(g.p.locator('.placed').nth(b));
+    // Put the first piece on the other board, then move it across.
+    await g.down(...(await g.mid('.chunk[data-cut="0"]')));
+    await g.to(...(await row(1 - slots[0])));
+    await g.snap('plan');
+    await g.up();
+    assert.equal((await g.draft(24)).work.slots[0], 1 - slots[0]);
+    await g.down(...(await g.mid('[data-action="work-return"][data-cut="0"]')));
+    await g.to(...(await row(slots[0])));
+    await g.up();
+    for (const [i, b] of slots.entries()) {
+      if (!i) continue;
+      await g.down(...(await g.mid(`.chunk[data-cut="${i}"]`)));
+      await g.to(...(await row(b)));
+      await g.up();
+    }
+    await g.solved(24, 'plan');
+  },
+  async paint(g) {
+    for (const id of [1, 12]) {
+      await g.open(id, 'paint');
+      const finish = g.el('work-finish');
+      assert.ok(await finish.isDisabled());
+      await g.press('finish-color', '[data-color="3"]');
+      // Sweep the brush over the picture, row by row, until the coat is done.
+      const area = id === 1 ? await roof(g) : await g.box('.toy-view');
+      let y = area.y + 8,
+        right = true,
+        rows = 0;
+      await g.down(area.x + 5, y);
+      while (y < area.y + area.height && !(await finish.isEnabled())) {
+        await g.to(right ? area.x + area.width - 5 : area.x + 5, y, 10);
+        right = !right;
+        y += 24;
+        if (++rows === (id === 1 ? 4 : 7)) await g.snap('paint-' + id);
+        await g.to(right ? area.x + 5 : area.x + area.width - 5, y, 2);
+      }
+      await g.up();
+      assert.ok(rows > 1, 'One stroke must not paint the whole toy');
+      assert.equal((await g.draft(id)).work.color, 3);
+      await g.snap('painted-' + id);
+      await g.press('work-finish');
+      await g.p.waitForSelector('.victory');
+    }
+  },
+};
+async function roof(g) {
+  const b = await g.box('.birdhouse-scene canvas');
+  const tall = b.height > b.width;
+  const [x, y, w, h] = tall ? [142, 302, 694, 346] : [580, 60, 760, 375];
+  const k = b.width / (tall ? 941 : 1672);
+  // Stay on the part of the photo that is on the screen.
+  const left = Math.max(2, b.x + x * k),
+    right = Math.min(g.p.viewportSize().width - 2, b.x + (x + w) * k);
+  return { x: left, y: b.y + y * k, width: right - left, height: h * k };
+}
+
+const only = process.env.STEP?.split(',');
+const runs = [['mouse', { width: 1024, height: 768 }]];
+// Real finger movements need the Chromium debugging protocol.
+if (chromium)
+  runs.push(
+    ['touch', { width: 390, height: 844 }],
+    ['touch', { width: 320, height: 568 }],
+    ['touch', { width: 844, height: 390 }],
+  );
+try {
+  const results = await Promise.allSettled(
+    runs.map(async ([mode, viewport]) => {
+      const g = await player(mode, viewport);
+      const failed = [];
+      for (const [type, play] of Object.entries(plays)) {
+        if (only && !only.includes(type)) continue;
+        try {
+          await play(g);
+        } catch (e) {
+          failed.push(type + ': ' + e.stack.split('\n').slice(0, 6).join('\n'));
+          await g.snap('FAILED-' + type);
+          await g.up().catch(() => {});
+        }
+      }
+      if (g.errors.length) failed.push('page errors: ' + g.errors.join('; '));
+      const size = viewport.width + '×' + viewport.height;
+      if (failed.length) throw Error(mode + ' ' + size + '\n' + failed.join('\n'));
+      console.log('Every tool works by', mode, 'at', size);
+    }),
+  );
+  const bad = results.filter((r) => r.status === 'rejected');
+  if (bad.length) throw Error(bad.map((r) => r.reason.message).join('\n\n'));
+} finally {
+  await close();
+}

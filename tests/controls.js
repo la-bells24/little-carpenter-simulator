@@ -19,6 +19,16 @@ p.on('response', (r) => {
 });
 const choose = (name, extra = '') => p.locator('[data-action="' + name + '"]' + extra).first();
 const tap = (name, extra) => choose(name, extra).tap();
+const nail = async () => {
+  const el = choose('work-nail');
+  const index = await el.getAttribute('data-index');
+  const left = p.locator('.target[data-index="' + index + '"]');
+  for (let i = 0; i < 4 && (await left.count()); i++) await left.tap();
+};
+// The second tap fills in the whole coat.
+const coat = async (n) => {
+  for (let i = 0; i < 2; i++) await tap('finish-color', '[data-color="' + n + '"]');
+};
 const visible = (sel) => p.locator(sel).first().waitFor({ state: 'visible' });
 const read = () => p.evaluate((k) => JSON.parse(localStorage.getItem(k)), key);
 const player = async () => {
@@ -93,7 +103,7 @@ try {
   await tap('ranks');
   await p.locator('dialog [data-action=rank]').first().tap();
   await tap('open-level', '[data-id="1"]');
-  await tap('work-nail');
+  await nail();
   await tap('home');
   await visible('.play');
   assert.match(await p.locator('.play').innerText(), /Resume/);
@@ -101,18 +111,18 @@ try {
   await visible('.job-nail');
   assert.equal(await p.locator('.job-nail .target').count(), 1);
   await tap('work-hint');
-  await tap('work-nail');
+  await nail();
   await visible('.job-paint');
-  await tap('finish-color', '[data-color="5"]');
+  await coat(5);
   await tap('turn-left');
   await tap('work-finish');
   await visible('.victory');
   assert.equal((await player()).wins[1].stars, 2);
   await tap('work-again');
   await visible('.job-nail');
-  await tap('work-nail');
-  await tap('work-nail');
-  await tap('finish-color', '[data-color="2"]');
+  await nail();
+  await nail();
+  await coat(2);
   await tap('work-finish');
   await visible('.victory');
   assert.equal((await player()).wins[1].stars, 3);
@@ -122,9 +132,13 @@ try {
   assert.equal((await draft(2)).misses, 1);
   const rear = choose('work-fit', '[data-name="Rear wheels"]');
   await drag(await center(rear), await center(p.locator('.socket')));
+  // A dropped part settles into place first.
+  await p.waitForFunction(
+    () => document.querySelector('#instruction').textContent === 'Fit the front wheels.',
+  );
   assert.equal((await draft(2)).work.count, 1);
   await tap('work-fit', '[data-name="Front wheels"]');
-  await tap('finish-color');
+  await coat(0);
   await tap('work-finish');
   await visible('.victory');
   assert.equal((await player()).wins[2].stars, 2);

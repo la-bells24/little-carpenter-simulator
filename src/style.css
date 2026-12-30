@@ -1355,6 +1355,8 @@ input:not([type]) {
   align-items: center;
   justify-content: center;
   animation: enter 0.22s ease-out;
+  touch-action: none;
+  -webkit-touch-callout: none;
 }
 @keyframes enter {
   from {
@@ -1960,6 +1962,9 @@ input:not([type]) {
 .target {
   grid-template-columns: 100%;
   grid-template-rows: 100%;
+  touch-action: none;
+  /* The ring fills up as the nail goes in. */
+  background: conic-gradient(#2f8a72 calc(var(--depth, 0) * 1turn), #ffe663 0);
 }
 .target span {
   display: grid;
@@ -1972,7 +1977,8 @@ input:not([type]) {
   border: 2px solid #505168;
   box-shadow:
     inset 0 2px 2px 2px #fff,
-    0 3px #5a3923;
+    0 calc(2px + (1 - var(--depth, 0)) * 0.36em) #5a3923;
+  translate: 0 calc((1 - var(--depth, 0)) * -0.3em);
   font-size: 1.13em;
   position: relative;
   color: #263f56;
@@ -2016,52 +2022,112 @@ input:not([type]) {
   width: 65%;
   height: 65%;
 }
-.tool-hit {
-  position: fixed;
-  transform-origin: 75% 76%;
-  width: clamp(90px, 19vmin, 197px);
-  translate: -13% -37%;
+/* Tools in the hand. The working end of the picture sits on the pointer. */
+.hand {
+  position: absolute;
+  width: clamp(96px, 20vmin, 205px);
+  translate: var(--tip-x) var(--tip-y);
   filter: drop-shadow(0 11px 6px #582e1269);
-  animation: tap 0.41s ease-out both;
 }
-.tool-hit.brush,
-.tool-hit.drill {
-  translate: -14% -80%;
-  animation-name: paint-tool;
+.hand :is(img, canvas) {
+  display: block;
+  width: 100%;
 }
-@keyframes tap {
-  0% {
-    rotate: 59deg;
-    opacity: 0;
+.hand.hammer img {
+  transform-origin: 87% 90%;
+  rotate: calc(var(--lift, 0) * 54deg);
+  transition: rotate 0.06s ease-in;
+}
+.hand.hammer.raised img {
+  transition: none;
+}
+.hand.hammer.full img {
+  animation: ready-to-hit 0.13s linear infinite alternate;
+}
+.hand.drill.working img {
+  animation: drilling 0.07s linear infinite alternate;
+}
+.hand.brush {
+  rotate: -7deg;
+  transform-origin: 21% 84%;
+  transition: rotate 0.12s;
+}
+.hand.brush.working {
+  rotate: 5deg;
+}
+@keyframes ready-to-hit {
+  to {
+    translate: 2px -2px;
   }
-  32% {
-    rotate: 0deg;
-    opacity: 1;
+}
+@keyframes drilling {
+  to {
+    translate: 2px 1px;
   }
+}
+.in-hand .hammer-art {
+  visibility: hidden;
+}
+.thump {
+  animation: thump 0.16s ease-out;
+}
+@keyframes thump {
+  30% {
+    transform: translateY(var(--thump));
+  }
+}
+/* A small hand shows how to use a tool until the first touch. */
+.coach {
+  position: absolute;
+  width: clamp(40px, 9vmin, 74px);
+  translate: -44% -12%;
+  color: var(--ink);
+  filter: drop-shadow(0 4px 4px #210e0999);
+  animation: coach-press 1.5s ease-in-out infinite;
+}
+.coach .ico {
+  display: block;
+  width: 100%;
+  height: auto;
+  stroke-width: 1.4;
+}
+.coach.drag {
+  animation: coach-drag 2.1s ease-in-out infinite;
+}
+.coach.rub {
+  animation: coach-rub 0.62s ease-in-out infinite alternate;
+}
+@keyframes coach-press {
+  0%,
+  100% {
+    transform: translateY(16%);
+  }
+  35%,
   70% {
-    rotate: 17deg;
-    opacity: 1;
-  }
-  100% {
-    rotate: 23deg;
-    opacity: 0;
+    transform: scale(0.86);
   }
 }
-@keyframes paint-tool {
+@keyframes coach-drag {
   0% {
-    transform: translate(-41%, -26%);
     opacity: 0;
   }
-  40% {
+  18% {
     opacity: 1;
+    transform: none;
+  }
+  78% {
+    opacity: 1;
+    transform: translate(var(--go-x), var(--go-y));
   }
   100% {
-    transform: translate(30%, 6%);
     opacity: 0;
+    transform: translate(var(--go-x), var(--go-y));
   }
 }
-.calm .tool-hit {
-  display: none;
+@keyframes coach-rub {
+  to {
+    transform: translate(var(--go-x), var(--go-y));
+  }
 }
 .socket {
   background: #167896;
@@ -2104,13 +2170,39 @@ input:not([type]) {
   flex: 1;
   filter: drop-shadow(0 0.13em 0.085em #81380544);
 }
-.moving-part {
-  position: fixed;
-  width: min(26vw, 18dvh);
-  pointer-events: none;
-  transform: translate(-50%, -65%);
+.piece.lifted canvas {
+  opacity: 0.25;
+}
+.toy-view .carried {
   z-index: 5;
+  pointer-events: none;
   filter: drop-shadow(0 0.8em 0.4em #77472891);
+}
+.toy-view .carried.snapped {
+  filter: drop-shadow(0 0 0.4em #fff6a8);
+}
+.carried + .socket {
+  z-index: 6;
+}
+.toy-view .fresh-coat {
+  visibility: hidden;
+  pointer-events: none;
+}
+.toy-view .wet-coat {
+  pointer-events: none;
+  filter: none;
+}
+.brushing :is(.toy-view, .toy-view canvas, .birdhouse-scene) {
+  cursor: none;
+}
+.brushing .turn {
+  visibility: hidden;
+}
+/* The Finish button fills up as the paint covers the toy. */
+.guide [data-action='work-finish']:disabled {
+  opacity: 1;
+  background: linear-gradient(90deg, #7fc4a9 calc(var(--coat, 0) * 100%), #d9d0b4 0);
+  color: #51584a;
 }
 .victory {
   position: absolute;
@@ -2408,18 +2500,17 @@ input:not([type]) {
 }
 .sanding-tool {
   position: absolute;
+  z-index: 2;
   right: 0;
   top: -0.5em;
   width: 22%;
   translate: -25% -90%;
   pointer-events: none;
   filter: drop-shadow(0.19em 0.41em 0.23em #7236136b);
-  transition:
-    top 0.11s,
-    left 0.11s;
 }
 .sanding-tool.moving {
-  translate: -50% -86%;
+  right: auto;
+  translate: -50% -76%;
 }
 .job-sand .task-note {
   margin-right: 9vw;
@@ -2476,12 +2567,13 @@ input:not([type]) {
   padding: 0.09em 0.42em;
 }
 .pilot {
+  --depth: 0;
   position: relative;
   display: grid;
   place-items: center;
   width: 100%;
   height: 100%;
-  touch-action: manipulation;
+  touch-action: none;
 }
 .pilot {
   grid-template-columns: 100%;
@@ -2497,6 +2589,14 @@ input:not([type]) {
     inset 0 2px 3px #6e2a1552,
     0 1px #fff9;
   pointer-events: none;
+}
+.pilot i:after {
+  content: '';
+  display: block;
+  height: 100%;
+  border-radius: 50%;
+  background: #48261b;
+  scale: var(--depth);
 }
 .pilot.guide-hole i {
   background: #fff17c;
@@ -2614,12 +2714,50 @@ input:not([type]) {
   bottom: -9%;
   height: clamp(85px, 21dvh, 237px);
   left: -0.57em;
-  animation: stroke 0.6s alternate infinite;
+  transform: translate(
+    calc(var(--slide, 0px) * 0.77),
+    calc(var(--slide, 0px) * -0.64 + var(--depth) * 14%)
+  );
 }
-@keyframes stroke {
-  to {
-    transform: translate(11%, -11%);
+.kerf {
+  position: absolute;
+  top: 0;
+  left: -0.24em;
+  width: 0.3em;
+  height: calc(var(--depth, 0) * 100%);
+  background: linear-gradient(90deg, #2c1409, #6c3a1b);
+  border-radius: 0 0 0.15em 0.15em;
+}
+.work-ruler .offcut {
+  position: absolute;
+  right: 0;
+  top: 0;
+  height: 60%;
+  transform-origin: 0 100%;
+  animation: offcut 0.75s ease-in forwards;
+}
+@keyframes offcut {
+  20% {
+    transform: translateX(6px) rotate(3deg);
+    opacity: 1;
   }
+  100% {
+    transform: translate(26px, 70%) rotate(24deg);
+    opacity: 0;
+  }
+}
+.calm .offcut {
+  opacity: 0;
+}
+.sawing {
+  cursor: grab;
+}
+.wedges path {
+  stroke-linejoin: round;
+}
+.protractor .blade {
+  filter: drop-shadow(1px 4px 2px #3a170066);
+  pointer-events: none;
 }
 .protractor {
   min-height: 0;
@@ -2707,6 +2845,47 @@ input:not([type]) {
 .join-grid b:after {
   left: auto;
   right: 3%;
+}
+.tongue {
+  cursor: grab;
+}
+.joinery {
+  touch-action: none;
+}
+.tenon {
+  z-index: 2;
+  transition: transform 0.2s ease-out;
+}
+.dragging .tenon {
+  transition: none;
+}
+.bump .tongue {
+  animation: shake 0.25s ease-out;
+}
+.grip {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  bottom: 0;
+  width: max(44px, 46%);
+  height: 34px;
+  translate: -50% 50%;
+  cursor: ns-resize;
+}
+.grip:before {
+  content: '';
+  position: absolute;
+  inset: 11px 6px;
+  border-radius: 9px;
+  background: repeating-linear-gradient(90deg, #fff6 0 2px, transparent 2px 6px) center / 18px 6px
+      no-repeat,
+    var(--teal);
+  box-shadow:
+    0 0 0 2px #fff8e0,
+    0 3px 3px 2px #3d190a66;
+}
+.joined .grip {
+  display: none;
 }
 .guided .slot {
   outline: 3px solid #5cceff;
@@ -2817,6 +2996,16 @@ input:not([type]) {
   outline: 4px solid white;
   background: var(--teal);
 }
+.frame {
+  transform-origin: bottom;
+  transition: transform 0.24s cubic-bezier(0.3, 1.9, 0.5, 1);
+}
+.frame.pushing {
+  transition: none;
+}
+.loose i.plank {
+  opacity: 0.85;
+}
 .wobbly {
   animation: wobble 0.45s both;
   transform-origin: bottom;
@@ -2855,6 +3044,32 @@ input:not([type]) {
 }
 .stock-line.show-board {
   box-shadow: 0 0 0 4px #ffaf12;
+}
+.stock-line.fits {
+  border-color: #1f8a6c;
+  background: #c9ecdc;
+}
+.stock-line.blocked {
+  border-color: #b8422c;
+  background: #f6d3c6;
+}
+.lifted {
+  opacity: 0.35;
+}
+.carried-cut {
+  position: absolute;
+  translate: -50% -60%;
+  display: grid;
+  place-items: center;
+  color: white;
+  font-size: clamp(17px, 2.6vmin, 30px);
+  font-weight: 650;
+  background: linear-gradient(#397965, #165041);
+  border: 1.5px solid #075560;
+  border-radius: 0.38em;
+  box-shadow:
+    inset 0 2px #fff7,
+    0 0.7em 0.7em #38160a80;
 }
 .pick-stock {
   width: 5.83em;
@@ -2918,6 +3133,7 @@ input:not([type]) {
   max-width: 94vw;
 }
 .chunk {
+  cursor: grab;
   width: clamp(36px, min(6.8vw, 8.2dvh), 89px);
   aspect-ratio: 1;
   background: #ebbb84 url(../assets/pine.webp) center / cover;
