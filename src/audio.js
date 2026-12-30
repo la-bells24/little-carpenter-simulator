@@ -50,6 +50,10 @@ const voices = {
   saw: [1650, 1.3, 0.42],
   paint: [850, 0.6, 0.2],
   drill: [1250, 1, 0.17],
+  // Finished toys at play.
+  roll: [310, 0.9, 0.3],
+  slide: [760, 0.8, 0.11],
+  whirl: [430, 1.3, 0.24],
 };
 const loops = {};
 function loop(name) {
@@ -112,6 +116,14 @@ export function fx(name = 'click') {
       hit(0, 0.1, 0.24);
       hit(288, 0.17, 0.25, 0, 152);
       hit(510, 0.1, 0.12, 0.08, 370);
+      break;
+    case 'tick':
+      hit(1500, 0.035, 0.05, 0, 900);
+      break;
+    case 'bell':
+      hit(784, 1.5, 0.16, 0, 780);
+      hit(1571, 0.9, 0.06, 0, 1566);
+      hit(2349, 0.45, 0.035, 0, 2340);
       break;
     case 'oops':
       hit(285, 0.24, 0.13, 0, 145);

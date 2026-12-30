@@ -18,6 +18,17 @@ export function point(part, local) {
   const p = orient(part, local);
   return [p[0] + part.at[0], p[1] + part.at[1], p[2] + part.at[2]];
 }
+// The other way around: a place in the room, measured on the part itself.
+export function within(part, at) {
+  const v = at.map((x, i) => x - part.at[i]);
+  return [0, 1, 2].map((i) => {
+    const axis = orient(
+      part,
+      [0, 1, 2].map((j) => +(i === j)),
+    );
+    return axis[0] * v[0] + axis[1] * v[1] + axis[2] * v[2];
+  });
+}
 
 // Each part can belong to a named assembly. The same model drives the tray,
 // ghost outline, fit test, workshop, level map and the child's finished toy.

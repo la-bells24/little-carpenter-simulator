@@ -97,7 +97,7 @@ export function turntable(canvas, parts, options = {}) {
   canvas.tabIndex = 0;
   canvas.classList.add('spin');
   canvas.onpointerdown = (e) => {
-    if (!e.isPrimary || options.locked?.()) return;
+    if (!e.isPrimary || options.locked?.() || options.grab?.(e)) return;
     origin = [e.clientX, e.clientY];
     canvas.setPointerCapture(e.pointerId);
   };
@@ -116,6 +116,8 @@ export function turntable(canvas, parts, options = {}) {
       () => {
         origin = null;
       };
+  // Phones ignore the next taps after a flick unless the page claims the drag.
+  canvas.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
   canvas.onkeydown = (e) => {
     if (!e.key.startsWith('Arrow')) return;
     e.preventDefault();
