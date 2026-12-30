@@ -39,6 +39,8 @@ There are 321 steps in total. Get one star for finishing, one for avoiding mista
 
 **Play with a finished toy** by taking hold of the part that moves. Flick a windmill and it keeps turning. Pull a drawer open, push the swings, ring the bell or turn the clock hands. Let go of the marble and it rolls down the rest of the ramps. A tap gives a part a push. Drag the space around a toy, or a part that stays still, to look at it from another side. **Try it** and the slider play the same moves, and you can save a picture of your favorite pose. Return to **My Builds** to play again.
 
+**Knock down your own toys.** Open a toy you saved in Free Build. Flick the red ball at it, or tap the block you want to hit. Drag a block to pull it out and watch the rest fall. **Rebuild** puts every block back, and your saved design never changes. The ball waits on the side facing you, so turn the tray to aim from somewhere else. On a keyboard, press Enter to throw, N to choose a block and P to pull it out. With **Less motion** on, you go straight to the result.
+
 **Story** opens *Room for One More*. Sky wants to invite her friends for tea. How will a fox fit through a birdhouse door? Read the first page right away, then unlock another illustrated page for every ten different projects. You can build in any order, skip the story or come back later. Each player has a bookmark. Turn pages with the buttons or arrow keys and tap the speaker to listen.
 
 **My certificate** appears when you finish all 50 projects in any order. You can also open it by tapping the star count. The printable PNG shows your stars and five toys in your own paint colors. You can change the nickname on the certificate without changing the player profile. The game makes the picture on your device.
