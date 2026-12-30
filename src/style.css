@@ -2206,6 +2206,41 @@ input:not([type]) {
 .brushing :is(.toy-view, .toy-view canvas, .birdhouse-scene) {
   cursor: none;
 }
+.paint-spot {
+  position: absolute;
+  pointer-events: none;
+  width: clamp(17px, 4vmin, 34px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  translate: -50% -50%;
+  z-index: 1;
+}
+.colors .swatch {
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+.brushing .front-view {
+  display: none;
+}
+.paint-history:not([hidden]) {
+  display: flex;
+  gap: var(--gap);
+}
+.job-head:has(> .paint-history) > .row {
+  order: 1;
+}
+.job-head > .paint-history {
+  pointer-events: auto;
+  margin-right: auto;
+}
+.guide .paint-history {
+  grid-column: 1 / -1;
+  width: 100%;
+  justify-content: space-between;
+}
+.workshop:has(.job-paint) .guide .row:has(.paint-history) {
+  row-gap: 0.45em;
+}
 .brushing .turn {
   visibility: hidden;
 }

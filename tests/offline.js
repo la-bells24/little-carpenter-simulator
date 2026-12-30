@@ -33,6 +33,19 @@ try {
   await p.reload();
   await p.waitForSelector('.target');
   await hammer(1);
+  // Leave the roof half painted, still offline, and undo that stroke on return.
+  await p.locator('.swatch').nth(3).press('b');
+  await p.keyboard.press('Space');
+  const painted = () => p.locator('[data-action="work-finish"]').evaluate(
+    (b) => +b.style.getPropertyValue('--coat'));
+  const roof = await painted();
+  assert.ok(roof > 0 && roof < 1);
+  await p.reload();
+  await p.waitForFunction(() => +document.querySelector('[data-action="work-finish"]')
+    ?.style.getPropertyValue('--coat') > 0);
+  assert.equal(await painted(), roof);
+  await p.locator('[data-action="work-undo"]').click();
+  assert.equal(await painted(), 0);
   // The second tap fills in the whole coat.
   await p.locator('.swatch').first().dblclick();
   await p.locator('[data-action="work-finish"]').click();

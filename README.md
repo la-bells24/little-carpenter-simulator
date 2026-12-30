@@ -22,7 +22,7 @@ You do the work with your own hands, by mouse or finger:
 - **Drill** by holding a spot from the plan. Keep holding and slide to the next one. The bit lifts as you cross the board and starts again when you pause over another spot on the plan. You can also drag the drill off the paper. On a mirror puzzle count the columns from the right. The gold lines on the plan show how deep each hole is.
 - **Join:** slide the tab up or down, pull its edge to size it and push it in.
 - **Brace:** pull a brace from corner to corner, then push the frame to see if it wobbles.
-- **Paint:** dip the brush in a color and rub it over the wood. Tap the color again to fill in the rest.
+- **Paint** by dragging a color straight onto the wood. You can also tap a color, then brush with separate strokes. Try another color to see it on the same strokes. Tap the selected color again to fill the rest. Undo and Redo work one stroke at a time, including a fill. The light bulb marks a bare patch with a ring. Your project keeps its paint when you leave or turn your phone.
 
 A small moving hand shows what to do until you try it. Every tool also works with single taps.
 
@@ -58,6 +58,8 @@ On a keyboard, use Tab to move between controls. Press Enter or Space to use the
 
 When drilling or sanding, move with the arrow keys. Home and End jump to the ends of a row. Hold Space as you move to carry the tool, or press Enter to finish one spot. Try the [Flower box drill](https://la-bells24.github.io/little-carpenter-simulator/#practice/7/drill) and the [Picture frame sander](https://la-bells24.github.io/little-carpenter-simulator/#practice/8/sand).
 
+To paint with a keyboard, focus a color and press B to pick up the brush. Use the arrows to move it and hold Space to paint. Home and End reach the edges. N finds another bare spot. Press Enter on a color to fill in one go. Use Ctrl or Command with Z to undo and Shift with it to redo. Try the [Airplane](https://la-bells24.github.io/little-carpenter-simulator/#practice/12/paint).
+
 When planning cuts, press M on a piece to pick it up. Up and Down change boards. Left and Right slide the piece past its neighbors. Press Enter to place it, Delete to return it to the tray or Esc to cancel.
 
 ## For families
@@ -75,7 +77,7 @@ Run `npm start` with Python 3 installed and visit [the local game](http://127.0.
 1. Use Node 22 or newer. Run `npm test` to verify the models, cut lists, answers, progress rules and offline file list.
 2. Install browser test tools with `npm ci` and `npx playwright install chromium`. You can set `CHROMIUM_PATH` to an existing Chromium executable.
 3. Run `npm run test:browser` to play all 50 levels, try the toys, unlock the story, download the certificate and check offline play. The tests start their own temporary server under the GitHub Pages subpath. Set `URL` to a published URL ending in a slash to test it instead. For Firefox, run `npx playwright install firefox` followed by `ENGINE=firefox npm run test:browser`.
-4. For a phone playthrough, run `SIZE=390x844 TOUCH=1 node tests/play.js`. Set `FIRST` and `LAST` to test a range. Run `STEP=nail,paint node tests/hands.js` to try single tools with real mouse and finger movements. Run `ALL_PRACTICE=1 node tests/practice.js` to try all 321 practice exercises.
+4. For a phone playthrough, run `SIZE=390x844 TOUCH=1 node tests/play.js`. Set `FIRST` and `LAST` to test a range. Run `STEP=nail,paint node tests/hands.js` to try single tools with real mouse and finger movements. Run `ALL_PAINT=1 node tests/paint-controls.js` to brush all 50 projects with the keyboard. Run `ALL_PRACTICE=1 node tests/practice.js` to try all 321 practice exercises.
 5. After changing runtime files, run `npm run cache` and commit the updated `offline-files.js` with your changes.
 
 ## Inside the workshop

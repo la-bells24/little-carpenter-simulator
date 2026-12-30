@@ -43,6 +43,11 @@ async function player(mode, viewport) {
     if (touch) await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => setTimeout(r))));
   };
   const up = () => (touch ? finger('touchEnd', []) : p.mouse.up());
+  const interrupt = async () => {
+    if (touch) return finger('touchCancel', []);
+    await p.evaluate(() => window.dispatchEvent(new Event('blur')));
+    await up();
+  };
   const el = (name, extra = '') => p.locator(`[data-action="${name}"]${extra}`).first();
   const press = (name, extra) => (touch ? el(name, extra).tap() : el(name, extra).click());
   const box = async (loc) => (typeof loc === 'string' ? p.locator(loc).first() : loc).boundingBox();
@@ -83,7 +88,7 @@ async function player(mode, viewport) {
   const snap = (name) =>
     shots && p.screenshot({ path: `${shots}/${viewport.width}-${mode}-${name}.png` });
   await p.goto(url);
-  return { p, touch, down, to, up, press, el, box, mid, draft, open, done, solved, snap, errors, context };
+  return { p, touch, down, to, up, interrupt, press, el, box, mid, draft, open, done, solved, snap, errors, context };
 }
 
 async function rub(g, from, to, times) {
@@ -537,6 +542,83 @@ const plays = {
       await g.press('work-finish');
       await g.p.waitForSelector('.victory');
     }
+
+    // A player can pick up the brush from a color and carry it onto the toy.
+    await g.open(12, 'paint');
+    const swatch = g.el('finish-color', '[data-color="4"]');
+    const area = await g.box('.toy-view');
+    await g.down(...(await g.mid(swatch)));
+    await g.to(area.x + area.width * 0.28, area.y + area.height * 0.47, 5);
+    await g.to(area.x + area.width * 0.34, area.y + area.height * 0.47, 3);
+    await g.up();
+    const unfinished = await g.draft(12);
+    assert.equal(unfinished.work.color, -1);
+    assert.equal(unfinished.work.paint.color, 4);
+    assert.equal(unfinished.work.paint.strokes.length, 1, 'A drag from the palette is one stroke');
+    const paint = () => g.p.locator('.wet-coat').evaluate(async (canvas) => {
+      await new Promise(requestAnimationFrame);
+      const { width, height } = canvas;
+      const pixels = canvas.getContext('2d').getImageData(0, 0, width, height).data;
+      let count = 0, x = 0, y = 0;
+      for (let i = 3; i < pixels.length; i += 4) {
+        if (!pixels[i]) continue;
+        count++;
+        x += (i >> 2) % width;
+        y += Math.floor((i >> 2) / width);
+      }
+      return { count, x, y };
+    });
+    const progress = () => g.el('work-finish').evaluate(b => +b.style.getPropertyValue('--coat'));
+    const before = await paint(), amount = await progress();
+    assert.ok(before.count > 0 && amount > 0 && amount < 1, 'Some paint is visible');
+    await g.p.reload();
+    await g.p.waitForSelector('.job-paint.brushing');
+    assert.deepEqual((await g.draft(12)).work.paint, unfinished.work.paint);
+    assert.deepEqual(await paint(), before, 'The same paint reappears without touching the toy');
+    assert.equal(await progress(), amount);
+    await g.press('work-undo');
+    assert.equal((await paint()).count, 0);
+    assert.equal(await progress(), 0);
+    await g.press('work-redo');
+    assert.deepEqual(await paint(), before);
+    await g.down(...(await g.mid(swatch)));
+    // Carry the brush below the plane to reach its nose.
+    await g.to(area.x + area.width * 0.15, area.y + area.height * 0.82, 3);
+    await g.to(area.x + area.width * 0.75, area.y + area.height * 0.82, 5);
+    await g.to(area.x + area.width * 0.75, area.y + area.height * 0.55, 4);
+    await g.up();
+    assert.equal((await g.draft(12)).work.paint.strokes.length, 2, 'Dragging again adds a stroke');
+    assert.ok((await paint()).count > before.count);
+    await g.press('work-undo');
+    assert.deepEqual(await paint(), before);
+
+    // Lose a press both before and after it becomes a drag. The former
+    // cannot fill the toy. The latter keeps exactly the stroke seen so far.
+    await g.down(...(await g.mid(swatch)));
+    await g.interrupt();
+    assert.deepEqual(await paint(), before);
+    assert.ok(await g.el('work-finish').isDisabled());
+    await g.down(area.x + area.width * 0.77, area.y + area.height * 0.56);
+    await g.to(area.x + area.width * 0.71, area.y + area.height * 0.56, 4);
+    const interrupted = await paint();
+    assert.ok(interrupted.count > before.count);
+    await g.p.evaluate(() => window.dispatchEvent(new Event('blur')));
+    await g.to(area.x + area.width * 0.1, area.y + area.height * 0.5);
+    await g.up();
+    assert.deepEqual(await paint(), interrupted);
+    assert.equal((await g.draft(12)).work.paint.strokes.length, 2);
+    await g.press('work-undo');
+    assert.deepEqual(await paint(), before);
+    await g.press('finish-color', '[data-color="4"]');
+    // A quick turn just after a fill must not change the angle that the
+    // original stroke belongs to, or add any paint when we undo the fill.
+    await g.press('turn-right');
+    await g.press('work-undo');
+    assert.deepEqual(await paint(), before);
+    assert.equal((await g.draft(12)).work.paint.strokes.length, 1);
+    await g.press('work-redo');
+    await g.press('work-finish');
+    await g.p.waitForSelector('.victory');
   },
 };
 async function roof(g) {
