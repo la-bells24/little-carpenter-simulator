@@ -3091,17 +3091,29 @@ input:not([type]) {
     inset 0 3px #fff7,
     inset 0 -5px #b156112e,
     0 0.22em #ae581d;
-  transition:
-    top 0.1s,
-    height 0.1s;
 }
 .slot {
+  display: grid;
+  place-items: center;
   width: 29%;
   background: linear-gradient(#4a2215, #67371b);
   box-shadow:
     inset -7px 9px 0 #2f170eb3,
     0 3px #ffeb93;
   left: -2px;
+}
+.slot .ico {
+  display: none;
+  width: 75%;
+  height: min(66%, 2em);
+  color: #fffce3;
+}
+.aligned .slot {
+  background: var(--teal);
+  box-shadow: inset 0 0 0.4em #0e312a, 0 0 0 2px #ffeba5;
+}
+.aligned .slot .ico {
+  display: block;
 }
 .join-grid {
   position: absolute;
@@ -3133,6 +3145,15 @@ input:not([type]) {
   left: auto;
   right: 3%;
 }
+.join-grid b.edge {
+  color: #9fffe1;
+  text-shadow: 0 1px 4px #081913, 0 0 3px #0c4c43;
+}
+.join-grid b.edge:before,
+.join-grid b.edge:after {
+  background: currentColor;
+  height: 3px;
+}
 .tongue {
   cursor: grab;
 }
@@ -3152,17 +3173,18 @@ input:not([type]) {
 .grip {
   position: absolute;
   z-index: 2;
-  left: 50%;
-  bottom: 0;
-  width: max(44px, 46%);
-  height: 34px;
-  translate: -50% 50%;
+  right: 5%;
+  top: var(--tab-end);
+  width: clamp(44px, 52%, 82px);
+  height: clamp(34px, 6vmin, 54px);
+  translate: 0 -50%;
   cursor: ns-resize;
+  border-radius: 1em;
 }
 .grip:before {
   content: '';
   position: absolute;
-  inset: 11px 6px;
+  inset: 28% 6px;
   border-radius: 9px;
   background:
     repeating-linear-gradient(90deg, #fff6 0 2px, transparent 2px 6px) center / 18px 6px no-repeat,
@@ -3170,6 +3192,17 @@ input:not([type]) {
   box-shadow:
     0 0 0 2px #fff8e0,
     0 3px 3px 2px #3d190a66;
+}
+.grip:after {
+  content: '';
+  position: absolute;
+  left: calc(100% - 5px);
+  top: 50%;
+  height: 2px;
+  width: 30%;
+  background: var(--teal);
+  box-shadow: 0 1px #fff8e0;
+  pointer-events: none;
 }
 .joined .grip {
   display: none;
@@ -3278,6 +3311,13 @@ input:not([type]) {
   border-radius: 50%;
   background: #614121;
   box-shadow: inset 0 0.15em #70360e;
+}
+.frame .bolt.available:after {
+  background: #fff5c8;
+  box-shadow: 0 0 0 3px var(--teal);
+}
+.frame + .actions {
+  gap: clamp(7px, 2.6vw, 1.2em);
 }
 .bolt[aria-pressed='true'] {
   outline: 4px solid white;

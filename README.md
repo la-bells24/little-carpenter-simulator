@@ -20,8 +20,8 @@ You do the work with your own hands, by mouse or finger:
 - **Saw** back and forth on the line until the pieces separate. You can also tap **Saw** or **Cut** to draw the line and keep tapping to cut. The green bar shows your progress. You can leave a project mid-cut and pick it up later.
 - **Plan cuts** by carrying each piece onto a board. Slide it between other pieces to choose the order. Striped gaps show the wood lost to the saw. Tap a piece to put it back in the tray. Undo and Redo step through individual moves.
 - **Drill** by holding a spot from the plan. Keep holding and slide to the next one. The bit lifts as you cross the board and starts again when you pause over another spot on the plan. You can also drag the drill off the paper. On a mirror puzzle count the columns from the right. The gold lines on the plan show how deep each hole is.
-- **Join:** slide the tab up or down, pull its edge to size it and push it in.
-- **Brace:** pull a brace from corner to corner, then push the frame to see if it wobbles.
+- **Join** by sliding the tab up or down. Pull the green grip to size it. When you see the check mark, push right without lifting your finger.
+- **Brace** a frame by dragging from peg to peg in one zigzag. Trace back over the last diagonal to undo it before you let go. Undo and Redo work on whole strokes. Push sideways to try the frame without risking a star.
 - **Paint** by dragging a color straight onto the wood. You can also tap a color, then brush with separate strokes. Try another color to see it on the same strokes. Tap the selected color again to fill the rest. Undo and Redo work one stroke at a time, including a fill. The light bulb marks a bare patch with a ring. Your project keeps its paint when you leave or turn your phone.
 
 A small moving hand shows what to do until you try it. Every tool also works with single taps.
@@ -66,6 +66,10 @@ To paint with a keyboard, focus a color and press B to pick up the brush. Use th
 
 When planning cuts, press M on a piece to pick it up. Up and Down change boards. Left and Right slide the piece past its neighbors. Press Enter to place it, Delete to return it to the tray or Esc to cancel.
 
+To join two boards, use Up and Down on the tab or the green grip. Tab moves from the tab to the grip. Right or Enter joins the boards. Try the [Tall ship](https://la-bells24.github.io/little-carpenter-simulator/#practice/16/joint).
+
+To brace a frame, use the arrows to choose a peg. Hold Space and use Left or Right to trace diagonals. Release Space to keep the stroke or press Esc to cancel. Press T to push the frame. Use Ctrl or Command with Z to undo and Shift with it to redo. Try the [Grand treehouse](https://la-bells24.github.io/little-carpenter-simulator/#practice/50/brace).
+
 ## For families
 
 - Choose the player picture for up to six separate profiles. Pick a nickname. Profiles, stars, work in progress and designs stay in this browser. Clearing site data removes them. Private browsing may discard them when the window closes.
@@ -81,14 +85,14 @@ Run `npm start` with Python 3 installed and visit [the local game](http://127.0.
 1. Use Node 22 or newer. Run `npm test` to verify the models, cut lists, answers, progress rules and offline file list.
 2. Install browser test tools with `npm ci` and `npx playwright install chromium`. You can set `CHROMIUM_PATH` to an existing Chromium executable.
 3. Run `npm run test:browser` to play all 50 levels, try the toys, unlock the story, download the certificate and check offline play. The tests start their own temporary server under the GitHub Pages subpath. Set `URL` to a published URL ending in a slash to test it instead. For Firefox, run `npx playwright install firefox` followed by `ENGINE=firefox npm run test:browser`.
-4. For a phone playthrough, run `SIZE=390x844 TOUCH=1 node tests/play.js`. Set `FIRST` and `LAST` to test a range. Run `STEP=nail,paint node tests/hands.js` to try single tools with real mouse and finger movements. Run `ALL_NAILS=1 node tests/hammer-controls.js` to hammer all 29 projects with nails. Run `ALL_FITS=1 node tests/fit-controls.js` to place all 218 parts by keyboard. Run `ALL_PAINT=1 node tests/paint-controls.js` to brush all 50 projects with the keyboard. Run `ALL_PRACTICE=1 node tests/practice.js` to try all 321 practice exercises.
+4. For a phone playthrough, run `SIZE=390x844 TOUCH=1 node tests/play.js`. Set `FIRST` and `LAST` to test a range. Run `STEP=nail,paint node tests/hands.js` to try single tools with real mouse and finger movements. Run `ALL_NAILS=1 node tests/hammer-controls.js` to hammer all 29 projects with nails. Run `ALL_FITS=1 node tests/fit-controls.js` to place all 218 parts by keyboard. Run `ALL_FRAMES=1 node tests/frame-controls.js` to join and brace every frame by keyboard. Run `ALL_PAINT=1 node tests/paint-controls.js` to brush all 50 projects with the keyboard. Run `ALL_PRACTICE=1 node tests/practice.js` to try all 321 practice exercises.
 5. After changing runtime files, run `npm run cache` and commit the updated `offline-files.js` with your changes.
 
 ## Inside the workshop
 
 The [project plans](src/levels.js) and [3D models](src/models.js) share named parts. The [renderer](src/render.js) draws the wooden pieces, lighting, contact shadows and picking map on a canvas. It works without WebGL. The [motion code](src/motion.js) moves each part around its own hinge, axle or track. The [grip](src/grip.js) finds the position that keeps a held part under the finger, then lets it coast, swing or drop. The [puzzles](src/puzzles.js) include a packing solver that can find a next move or spot a dead end with the player's current pieces.
 
-The [hand tools](src/hands.js) follow the mouse or finger. The [bench](src/bench.js), [assembly](src/assembly.js) and [painting](src/painting.js) steps decide how much work each movement does. The [hammer](src/hammer.js) follows a swing or a hold and shows how hard the next hit will be. The [cutting tools](src/cutting.js) share the pencil and saw gestures. The [planning board](src/planning.js) uses the same [cut list](src/cutlist.js) for previews and saved moves. The [brush strokes](src/brushwork.js) show new paint only where the brush has been. The [home screen](src/homebench.js) lays its bird, tools and wood shavings over the painted picture. When a toy is done, the [cloth](src/unveil.js) hangs on its outline and moves like real linen, and the [party](src/party.js) looks after the stars and confetti.
+The [hand tools](src/hands.js) follow the mouse or finger. The [bench](src/bench.js), [assembly](src/assembly.js) and [painting](src/painting.js) steps decide how much work each movement does. The [hammer](src/hammer.js) follows a swing or a hold and shows how hard the next hit will be. The [frame](src/frame.js) previews a [brace stroke](src/bracing.js) until the player lets go. The [cutting tools](src/cutting.js) share the pencil and saw gestures. The [planning board](src/planning.js) uses the same [cut list](src/cutlist.js) for previews and saved moves. The [brush strokes](src/brushwork.js) show new paint only where the brush has been. The [home screen](src/homebench.js) lays its bird, tools and wood shavings over the painted picture. When a toy is done, the [cloth](src/unveil.js) hangs on its outline and moves like real linen, and the [party](src/party.js) looks after the stars and confetti.
 
 The [birdhouse close-up](src/birdhouse.js) uses separate portrait and landscape images. Its canvas draws each nail as it goes in and changes the paint on the roof, in the tin and on the brush. Turning the house opens its 3D model. All 50 projects and Free Build share a pine texture, lighting and shadows.
 

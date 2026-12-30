@@ -88,6 +88,26 @@ try {
   assert.equal(drilled, '34% drilled');
   await p.reload();
   assert.equal(await pilot.getAttribute('aria-description'), drilled);
+  // Both the sliders and zigzag tool should work from the offline cache.
+  await p.goto(url + '#practice/16/joint');
+  await p.locator('.tongue').focus();
+  for (let i = 0; i < 4; i++) await p.keyboard.press('ArrowDown');
+  await p.keyboard.press('Tab');
+  await p.keyboard.press('ArrowDown');
+  await p.keyboard.press('ArrowRight');
+  await p.waitForSelector('.practice-done');
+  await p.goto(url + '#practice/50/brace');
+  await p.locator('.bolt').first().focus();
+  await p.keyboard.down('Space');
+  for (let i = 0; i < 5; i++) await p.keyboard.press('ArrowRight');
+  await p.keyboard.up('Space');
+  const bars = p.locator('.crosspieces:not(.loose) .plank');
+  assert.equal(await bars.count(), 5);
+  await p.keyboard.press('Control+z');
+  assert.equal(await bars.count(), 0);
+  await p.keyboard.press('Control+Shift+z');
+  await p.keyboard.press('t');
+  await p.waitForSelector('.practice-done');
   await p.goto(url + '#levels/4');
   await p.reload();
   await p.waitForSelector('.location');
