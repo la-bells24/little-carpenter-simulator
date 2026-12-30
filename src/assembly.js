@@ -4,9 +4,8 @@ import { fx } from './audio.js';
 import { turntable } from './turntable.js';
 import { birdhouse, nailPosition, scene as houseScene } from './birdhouse.js';
 import { orderFor, fastOrder } from './puzzles.js';
-import { hand, follow, coach, middle, buzz, calm } from './hands.js';
-
-const windUp = 620; // Milliseconds to lift the hammer all the way.
+import { follow, coach, middle, buzz, calm } from './hands.js';
+import { hammerControls } from './hammer.js';
 
 export function nail({ stage, w, level, m, hinted, message, miss, check, save }) {
   const order = orderFor(level);
@@ -18,45 +17,68 @@ export function nail({ stage, w, level, m, hinted, message, miss, check, save })
     : `<div class="toy-view">
     <canvas role="img" aria-label="${level.name}"></canvas>
     <div class="targets"></div>
-  </div>${art('hammer', 'hammer-art')}`;
+  </div>`;
+  const bench = $('.birdhouse-scene', stage) || stage;
+  bench.insertAdjacentHTML('beforeend',
+    `<button type="button" class="hammer-pickup" data-action="work-hammer" aria-label="Pick up hammer" aria-pressed="false">
+      ${closeUp ? '' : art('hammer', 'hammer-art')}
+    </button>`);
   const house = closeUp ? birdhouse(stage, w) : null;
   const canvas = $('canvas', stage),
     targets = $('.targets', stage);
-  const hammer = hand('hammer');
+  const target = (i) => $('.target[data-index="' + i + '"]', targets);
   const next = () => order.find((k) => !w.done.includes(k));
-  const hint = () =>
-    numbered
-      ? 'Start at 1 and move diagonally to the next number.'
-      : 'Hold a glowing nail to lift the hammer, then let go. A long hold hits harder.';
-  const prompt = () =>
-    message(
-      numbered ? 'Hammer the nails in order.' : 'Hammer both nails.',
-      Object.keys(w.depth).length === 0 && w.done.length === 0
-        ? 'Hold to lift the hammer. Let go to hit!'
-        : m.studs.length - w.done.length === 1
-          ? 'Just one more!'
-          : w.done.length + ' of ' + order.length + ' nails in.',
-    );
-  let cam, lastSize, raf, held, timer;
+  const hint = () => numbered && next() != null
+    ? 'Follow the numbers. Hit nail ' + (w.done.length + 1) + ' next.'
+    : 'Drag the hammer to a nail, or hold a nail and let go.';
+  function prompt() {
+    const partial = order.find(i => w.depth[i] > 0);
+    const left = order.length - w.done.length;
+    let detail = 'Drag the hammer to a nail, or pull up and swing down.';
+    if (w.done.length) detail = w.done.length + ' of ' + order.length + ' nails in.';
+    if (left === 1) detail = 'One left! Hold and release for a big hit.';
+    if (partial != null) {
+      const name = numbered ? 'Nail ' + (order.indexOf(partial) + 1) : 'A nail';
+      detail = name + ' is ' + Math.round(w.depth[partial] * 100) + '% in. Hit it again!';
+    }
+    message(numbered ? 'Hammer the nails in order.' : 'Hammer both nails.', detail);
+  }
+  let cam, lastSize;
+  function position(el) {
+    const i = +el.dataset.index;
+    const depth = w.depth[i] || 0;
+    const [x, y] = closeUp ? nailPosition(i, depth) : cam.percent(m.studs[i]);
+    el.style.left = x + '%';
+    el.style.top = y + '%';
+    el.style.setProperty('--depth', depth);
+    if (el.matches('button')) el.setAttribute('aria-description',
+      Math.round(depth * 100) + '% in. Up raises the hammer, Down strikes. Hold Space or tap Enter.');
+  }
+  function guide() {
+    for (const el of $$('.target', targets))
+      el.classList.toggle('suggest', hinted() && +el.dataset.index === next());
+  }
   function update() {
-    targets.innerHTML = m.studs
-      .map((p, i) => {
-        const [x, y] = closeUp ? nailPosition(i) : cam.percent(p);
-        const style = `left:${x}%;top:${y}%;--depth:${w.depth[i] || 0}`;
-        if (w.done.includes(i))
-          return closeUp ? '' : `<span class="nail-done" style="${style}">${icon('check')}</span>`;
-        return `<button data-action="work-nail" data-index="${i}" aria-label="Nail ${order.indexOf(i) + 1}" class="target ${hinted() && next() === i ? 'suggest' : ''}" style="${style}">
-        <span>${numbered ? order.indexOf(i) + 1 : ''}</span></button>`;
-      })
-      .join('');
+    targets.innerHTML = order.map((i, n) => {
+      if (w.done.includes(i))
+        return closeUp ? '' : `<span class="nail-done" data-index="${i}">${icon('check')}</span>`;
+      return `<button data-action="work-nail" data-index="${i}" aria-label="Nail ${n + 1}"
+        aria-keyshortcuts="ArrowUp ArrowDown Space Enter" class="target">
+        <span>${numbered ? n + 1 : ''}</span></button>`;
+    }).join('');
+    guide();
+    resize();
   }
   function resize() {
-    if (closeUp) return update();
-    const key = canvas.clientWidth + 'x' + canvas.clientHeight;
-    if (key === lastSize) return;
-    lastSize = key;
-    cam = draw(canvas, m.parts, { color: -1, yaw: 0.35, pitch: 0.21, fill: 0.86 });
-    update();
+    if (closeUp) house.placeHammer();
+    else {
+      const key = canvas.clientWidth + 'x' + canvas.clientHeight;
+      if (key !== lastSize) {
+        lastSize = key;
+        cam = draw(canvas, m.parts, { color: -1, yaw: 0.35, pitch: 0.21, fill: 0.86 });
+      }
+    }
+    for (const el of targets.children) position(el);
   }
   const inOrder = (i) => {
     if (!numbered || i === next()) return true;
@@ -68,7 +90,7 @@ export function nail({ stage, w, level, m, hinted, message, miss, check, save })
     if (w.done.includes(i)) return;
     const [x, y] = middle(el);
     const depth = Math.min(1, (w.depth[i] || 0) + power);
-    fx('hammer');
+    fx('hammer', power);
     buzz(12 + 28 * power);
     burst(x, y, Math.round(4 + 14 * power));
     if (!calm()) {
@@ -84,72 +106,36 @@ export function nail({ stage, w, level, m, hinted, message, miss, check, save })
       update();
       prompt();
       check();
-      if (keyboard) $('.target', stage)?.focus();
+      if (keyboard) target(next())?.focus({ preventScroll: true });
       return;
     }
     w.depth[i] = depth;
-    el.style.setProperty('--depth', depth);
+    position(el);
     house?.update();
-    message(undefined, power < 0.5 ? 'Good tap! Hold longer for a big hit.' : 'Hit it again!');
+    message(undefined, Math.round(depth * 100) + '% in. Hold longer or swing higher!');
     save();
   }
-  follow(targets, {
-    down(e) {
-      const el = e.target.closest('.target');
-      if (!el || !inOrder(+el.dataset.index)) return false;
-      held = { el, start: performance.now() };
-      stage.classList.add('in-hand');
-      hammer.move(...middle(el));
-      hammer.el.classList.add('raised');
-      const lift = () => {
-        const power = clamp((performance.now() - held.start) / windUp, 0, 1);
-        hammer.el.style.setProperty('--lift', power);
-        hammer.el.classList.toggle('full', power === 1);
-        raf = requestAnimationFrame(lift);
-      };
-      lift();
-    },
-    up(e, hit) {
-      cancelAnimationFrame(raf);
-      const { el, start } = held;
-      held = null;
-      const power = clamp((performance.now() - start) / windUp, 0, 1);
-      hammer.el.classList.remove('raised', 'full');
-      hammer.el.style.setProperty('--lift', 0);
-      if (hit) strike(el, 0.35 + 0.65 * power);
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        if (held) return;
-        hammer.away();
-        stage.classList.remove('in-hand');
-      }, 260);
-    },
-  });
-  resize();
+  update();
   prompt();
-  const stopCoach = coach(stage, 'press', () => middle($(`.target[data-index="${next()}"]`, stage)));
+  const controls = hammerControls(stage, { inOrder, strike, prompt, message });
+  const stopCoach = coach(stage, 'drag', () => {
+    const nail = target(next());
+    if (nail) return [...middle($('.hammer-pickup', stage)), ...middle(nail)];
+  });
   return {
-    resize,
-    hint,
-    guide: update,
+    resize, hint, guide,
     destroy() {
       stopCoach();
-      cancelAnimationFrame(raf);
-      clearTimeout(timer);
-      hammer.destroy();
+      controls.destroy();
     },
-    action(act, el, e) {
-      // Fingers and mice swing the hammer above. Each key press is half a nail.
-      if (act === 'work-nail' && e.detail === 0 && inOrder(+el.dataset.index))
-        strike(el, 0.5, true);
-    },
+    action: controls.action,
   };
 }
 
 export function fit({ stage, w, step, m, level, message, miss, hinted, check }) {
   stage.innerHTML = `<div class="toy-view"><canvas role="img" aria-label="Fit the missing part on the ${level.name}. Turn it with a drag or arrow keys"></canvas>
     <canvas class="carried" aria-hidden="true" hidden></canvas>
-    <div class="socket" aria-hidden="true">${icon('plus')}</div></div>
+    <div class="socket" aria-hidden="true">${icon('plus')}${icon('check')}${icon('close')}</div></div>
     <div class="pieces-row"></div>`;
   const canvas = $('canvas', stage),
     carried = $('.carried', stage),
@@ -159,14 +145,19 @@ export function fit({ stage, w, step, m, level, message, miss, hinted, check }) 
   const current = () => step.names[w.count];
   const group = (name) => m.parts.filter((p) => p.section === name);
   // Choose a visible component near the viewer if there are several copies.
-  const anchor = (name) => group(name).sort((a, b) => b.at[2] - a.at[2])[0].at;
-  const hint = () =>
-    current() ? 'Find “' + current() + '” in the tray below.' : 'All the pieces fit.';
+  function anchor(name) {
+    const { at, wheel } = group(name).reduce((a, b) =>
+      cam.project(b.at)[2] > cam.project(a.at)[2] ? b : a);
+    return wheel ? [wheel.x, wheel.y, at[2]] : at;
+  }
+  const keys = 'M picks up a piece. Enter fits it for you.';
+  const hint = () => drag?.tip ||
+    (current() ? 'Find “' + current() + '” in the tray below.' : 'All the pieces fit.');
   const prompt = () => {
     if (current())
       message(
         'Fit the ' + current().toLowerCase() + '.',
-        'Drag the matching piece to the blue spot. Turn the toy to look around.',
+        'Drag to the blue spot or tap a piece. Turn the toy to look around.',
       );
   };
   let cam,
@@ -175,6 +166,7 @@ export function fit({ stage, w, step, m, level, message, miss, hinted, check }) 
   const view = {
     color: -1,
     fill: 0.89,
+    locked: () => !!drag || !!flight,
     onDraw(next) {
       cam = next;
       slot.hidden = !current();
@@ -185,9 +177,9 @@ export function fit({ stage, w, step, m, level, message, miss, hinted, check }) 
     },
   };
   const spin = turntable(canvas, m.parts, view);
-  function scene() {
+  function scene(preview = false) {
     const pending = new Set(step.names.slice(w.count + 1));
-    view.ghost = current();
+    view.ghost = preview ? null : current();
     spin.show(
       m.parts.filter(
         (p) => !pending.has(p.section) && (!hasNails || p.section !== 'Fasteners'),
@@ -209,13 +201,17 @@ export function fit({ stage, w, step, m, level, message, miss, hinted, check }) 
     options.splice((level.id + w.count * 3) % (options.length + 1), 0, current());
     tray.innerHTML = options
       .map(
-        (
-          name,
-        ) => `<button data-action="work-fit" class="piece ${hinted() && name === current() ? 'suggest' : ''}" data-name="${name}">
-      <canvas></canvas><span>${name}</span></button>`,
+        (name) => `<button data-action="work-fit" class="piece" data-name="${name}"
+          aria-keyshortcuts="M" aria-description="${keys}">
+          <canvas></canvas><span>${name}</span></button>`,
       )
       .join('');
     drawChoices();
+    guide();
+  }
+  function guide() {
+    for (const btn of $$('.piece', tray))
+      btn.classList.toggle('suggest', hinted() && btn.dataset.name === current());
   }
   function drawChoices() {
     $$('.piece', tray).forEach((btn) =>
@@ -243,7 +239,7 @@ export function fit({ stage, w, step, m, level, message, miss, hinted, check }) 
     choices();
     prompt();
     check();
-    if (keyboard) $('.piece', tray)?.focus();
+    if (keyboard) $('.piece', tray)?.focus({ preventScroll: true });
   }
 
   // The part in the hand is drawn by the same camera as the toy. With no
@@ -257,8 +253,7 @@ export function fit({ stage, w, step, m, level, message, miss, hinted, check }) 
     const [x, y] = cam.percent(anchor(name));
     btn.classList.add('lifted');
     return {
-      btn,
-      right: name === current(),
+      btn, box, right: name === current(),
       home: [box.left + (x * box.width) / 100, box.top + (y * box.height) / 100],
       reach: Math.max(46, 0.17 * Math.min(box.width, box.height)),
     };
@@ -266,18 +261,22 @@ export function fit({ stage, w, step, m, level, message, miss, hinted, check }) 
   const offset = (x, y) => (carried.style.transform = `translate(${x}px,${y}px)`);
   function putDown() {
     carried.hidden = true;
-    carried.classList.remove('gliding', 'snapped');
-    slot.classList.remove('over');
+    carried.classList.remove('snapped');
+    slot.classList.remove('over', 'mismatch');
     $('.lifted', tray)?.classList.remove('lifted');
     flight = null;
   }
   function glide(from, to, then) {
+    if (calm()) {
+      putDown();
+      return then?.();
+    }
     flight = carried.animate(
       [
         { transform: `translate(${from[0]}px,${from[1]}px)` },
         { transform: `translate(${to[0]}px,${to[1]}px)` },
       ],
-      { duration: calm() ? 1 : 230, easing: 'ease-out', fill: 'forwards' },
+      { duration: 230, easing: 'ease-out', fill: 'forwards' },
     );
     const mine = flight;
     mine.onfinish = () => {
@@ -290,53 +289,136 @@ export function fit({ stage, w, step, m, level, message, miss, hinted, check }) 
     const [x, y] = middle(part.btn);
     return [x - part.home[0], y - part.home[1]];
   };
-  function over(e) {
-    const r = canvas.getBoundingClientRect();
-    return (
-      e.clientX >= r.left - 16 &&
-      e.clientX <= r.right + 16 &&
-      e.clientY >= r.top - 22 &&
-      e.clientY <= r.bottom + 10
-    );
+  // Match against the blue spot, even when the player is carrying a part
+  // from the opposite end of the toy. The check means it's safe to drop.
+  function aim(x, y) {
+    const { part } = drag;
+    const { box, home, reach, right } = part;
+    const [sx, sy] = middle(slot);
+    const dx = sx - x, dy = sy - y;
+    const near = Math.hypot(dx, dy) <= reach &&
+      x >= box.left - 16 && x <= box.right + 16 && y >= box.top - 16 && y <= box.bottom + 10;
+    const snapped = near && right;
+    // Show both wheels on their own sides of the car. A flat overlay
+    // would leave the far wheel floating in front of the body.
+    if (right && near !== !!part.near) {
+      if (near) buzz(12);
+      scene(near);
+    }
+    part.near = near;
+    part.at = snapped ? [0, 0] : [x - home[0], y - home[1]];
+    offset(...part.at);
+    carried.classList.toggle('snapped', snapped);
+    slot.classList.toggle('over', snapped);
+    slot.classList.toggle('mismatch', near && !right);
+    if (!drag.keyboard) return;
+    drag.x = x;
+    drag.y = y;
+    // The live instruction gives the next useful key even without sight.
+    const arrow = Math.abs(dx) > Math.abs(dy)
+      ? (dx < 0 ? 'Left' : 'Right')
+      : (dy < 0 ? 'Up' : 'Down');
+    const tip = near
+      ? (right ? 'It fits! Press Enter to drop.' : 'Wrong piece. Press Esc to put it back.')
+      : 'Press ' + arrow + '. Enter drops. Esc cancels.';
+    if (tip !== drag.tip) {
+      drag.tip = tip;
+      message(undefined, tip);
+    }
   }
-  follow(tray, {
+  function drop() {
+    const { part, btn, keyboard } = drag;
+    drag = null;
+    if (part.near && part.right) {
+      putDown();
+      return attach(btn, keyboard);
+    }
+    if (keyboard) message(undefined, keys);
+    if (part.near) attach(btn, keyboard);
+    slot.classList.remove('mismatch');
+    glide(part.at, away(part));
+  }
+  function move(e) {
+    if (!drag.part) {
+      if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 9) return;
+      drag.part = pickUp(drag.btn);
+      fx();
+    }
+    aim(e.clientX, e.clientY);
+  }
+  const reset = follow(tray, {
     down(e) {
       const btn = e.target.closest('.piece');
       if (!btn || flight || !current()) return false;
+      if (drag?.keyboard) cancel();
       drag = { btn, x: e.clientX, y: e.clientY };
     },
-    move(e) {
-      if (!drag.part) {
-        if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 9) return;
-        drag.part = pickUp(drag.btn);
-        fx();
-      }
-      const { home, right, reach } = drag.part;
-      const x = e.clientX - home[0],
-        y = e.clientY - home[1];
-      const snapped = right && Math.hypot(x, y) < reach;
-      if (snapped && !drag.snapped) buzz(12);
-      drag.snapped = snapped;
-      drag.at = snapped ? [0, 0] : [x, y];
-      offset(...drag.at);
-      carried.classList.toggle('snapped', snapped);
-      slot.classList.toggle('over', snapped);
-    },
+    move,
     up(e, released) {
-      const { btn, part, at } = drag;
+      if (!released) return cancel();
+      move(e); // Include quick swipes that only deliver the release point.
+      if (drag.part) return drop();
+      const { btn } = drag;
       drag = null;
-      if (!part) {
-        // A tap sends the right piece flying into place.
-        if (!released) return;
-        if (btn.dataset.name !== current()) return attach(btn);
-        const flying = pickUp(btn);
-        return glide(away(flying), [0, 0], () => attach(btn));
-      }
-      const dropped = released && over(e);
-      if (dropped && part.right) return glide(at, [0, 0], () => attach(btn));
-      if (dropped) attach(btn);
-      glide(at, away(part));
+      // A tap still sends the right piece straight to its spot.
+      if (btn.dataset.name !== current() || calm()) return attach(btn);
+      const part = pickUp(btn);
+      glide(away(part), [0, 0], () => attach(btn));
     },
+  });
+  function cancel() {
+    if (!drag) return;
+    reset();
+    const { keyboard, part } = drag;
+    drag = null;
+    putDown();
+    if (part?.right && part.near) scene();
+    if (keyboard) prompt();
+  }
+  tray.addEventListener('lostpointercapture', (e) => {
+    if (e.target === tray && !drag?.keyboard) cancel();
+  });
+  for (const type of ['blur', 'pagehide', 'resize']) addEventListener(type, cancel);
+
+  tray.addEventListener('focusin', (e) => {
+    if (!drag && e.target.matches(':focus-visible')) message(undefined, keys);
+  });
+  tray.addEventListener('focusout', (e) => {
+    if (drag?.keyboard) cancel();
+    if (!drag && !tray.contains(e.relatedTarget)) prompt();
+  });
+  tray.addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.altKey || e.metaKey || flight || (drag && !drag.keyboard)) return;
+    const btn = e.target.closest('.piece');
+    if (!btn) return;
+    if (e.key.toLowerCase() === 'm') {
+      e.preventDefault();
+      if (e.repeat) return;
+      if (drag) return cancel();
+      drag = { btn, keyboard: true, part: pickUp(btn) };
+      const { box } = drag.part;
+      fx();
+      return aim(box.left + box.width / 2, box.bottom - 12);
+    }
+    if (!drag) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      return cancel();
+    }
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      if (!e.repeat) drop();
+      return;
+    }
+    const vector = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    if (!vector) return;
+    e.preventDefault();
+    const { box, reach } = drag.part;
+    aim(
+      clamp(drag.x + vector[0] * reach, box.left, box.right),
+      clamp(drag.y + vector[1] * reach, box.top, box.bottom),
+    );
   });
   scene();
   choices();
@@ -348,16 +430,18 @@ export function fit({ stage, w, step, m, level, message, miss, hinted, check }) 
   });
   return {
     resize: drawChoices,
-    guide: choices,
+    guide,
     hint,
     destroy() {
       stopCoach();
+      reset();
+      for (const type of ['blur', 'pagehide', 'resize']) removeEventListener(type, cancel);
       if (flight) flight.onfinish = null;
       flight?.cancel();
       spin.destroy();
     },
     action(act, el, e) {
-      if (act === 'work-fit' && e.detail === 0 && !flight) attach(el, true);
+      if (act === 'work-fit' && e.detail === 0 && !flight && !drag) attach(el, true);
     },
   };
 }

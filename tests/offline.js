@@ -24,15 +24,15 @@ try {
   await context.setOffline(true);
   await p.reload();
   await p.locator('.play').click();
-  const hammer = async (index) => {
-    const nail = p.locator('.target[data-index="' + index + '"]');
-    for (let i = 0; i < 4 && (await nail.count()); i++) await nail.click();
-  };
   await p.waitForSelector('.target');
-  await hammer(0);
+  const nail = (i) => p.locator('.target[data-index="' + i + '"]');
+  await nail(0).press('Enter');
   await p.reload();
-  await p.waitForSelector('.target');
-  await hammer(1);
+  assert.match(await nail(0).getAttribute('aria-description'), /^50%/);
+  await nail(0).press('ArrowUp');
+  await p.keyboard.press('ArrowDown');
+  await p.locator('.hammer-pickup').click();
+  await nail(1).click();
   // Leave the roof half painted, still offline, and undo that stroke on return.
   await p.locator('.swatch').nth(3).press('b');
   await p.keyboard.press('Space');
@@ -57,6 +57,15 @@ try {
     3,
   );
   // A stroke or a light tap must survive closing the game without a network.
+  await p.goto(url + '#level/2');
+  await p.locator('.piece[data-name="Rear wheels"]').press('m');
+  await p.keyboard.press('Escape');
+  await p.keyboard.press('Enter');
+  await p.reload();
+  await p.waitForSelector('.job-fit');
+  assert.equal(await p.locator('#instruction').textContent(), 'Fit the front wheels.');
+  await p.locator('.piece[data-name="Front wheels"]').press('Enter');
+  await p.waitForSelector('.job-paint');
   await p.goto(url + '#level/4');
   await p.locator('.scuffs button').first().focus();
   await p.keyboard.down('Space');

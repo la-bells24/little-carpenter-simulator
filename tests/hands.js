@@ -120,6 +120,73 @@ const plays = {
     await g.down(...(await g.mid(`.target[data-index="${orderFor(levels[id - 1])[1]}"]`)));
     await g.up();
     assert.equal((await g.draft(id)).misses, 1);
+
+    // Move over a later number to reach the first. Only the drop counts.
+    const tool = g.el('work-hammer');
+    const head = i => g.mid('.target[data-index="' + i + '"]');
+    await g.down(...await g.mid(tool));
+    await g.to(...await head(3));
+    await g.to(...await head(0));
+    assert.equal(await g.p.locator('.target.aim').getAttribute('data-index'), '0');
+    await g.snap('hammer-carry');
+    await g.up();
+    assert.deepEqual((await g.draft(id)).work.done, [0]);
+    assert.equal((await g.draft(id)).misses, 1);
+    await g.down(...await g.mid(tool));
+    await g.to(...await head(3));
+    await g.interrupt();
+    assert.deepEqual((await g.draft(id)).work.done, [0]);
+    assert.equal(await g.p.locator('.hand:visible, .aim').count(), 0);
+    await g.press('work-hammer');
+    await g.press('work-nail', '[data-index="3"]');
+    assert.deepEqual((await g.draft(id)).work.done, [0, 3]);
+    await g.down(...await g.mid(tool));
+    await g.to(...await head(2));
+    await g.to(...await g.mid('.toy-view'));
+    await g.up();
+    assert.deepEqual((await g.draft(id)).work.done, [0, 3]);
+    assert.equal((await g.draft(id)).misses, 1, 'A dropped tool on blank wood costs nothing');
+
+    await g.open(1, 'nail');
+    // A short swing hits on contact and lifting the finger adds no second tap.
+    const [x, y] = await head(0);
+    await g.down(x, y);
+    await g.to(x, y - 24, 3);
+    await g.to(x, y, 3);
+    const partial = (await g.draft(1)).work.depth[0];
+    assert.ok(partial > 0.35 && partial < 0.8);
+    await g.up();
+    assert.equal((await g.draft(1)).work.depth[0], partial);
+    await g.p.reload();
+    await g.p.waitForSelector('.job-nail');
+    const [u, v] = await head(0);
+    assert.ok(u > x, 'The target follows the head of the brass nail');
+    await g.down(u, v);
+    await g.to(u, v - 115, 3);
+    await g.snap('hammer-swing');
+    await g.to(u, v, 3);
+    assert.deepEqual((await g.draft(1)).work.done, [0]);
+    await g.up();
+    await g.down(...await g.mid(tool));
+    await g.to(...await head(1));
+    await g.up();
+    await g.solved(1, 'nail');
+
+    // Staying in the air does not make a short, hand-controlled swing
+    // stronger. A second short swing in the same press drives it the rest of the way.
+    await g.open(1, 'nail');
+    const [a, b] = await head(0);
+    const smallSwing = async wait => {
+      await g.to(a, b - 24, 3);
+      if (wait) await g.p.waitForTimeout(680);
+      await g.to(a, b, 3);
+    };
+    await g.down(a, b);
+    await smallSwing(true);
+    assert.ok(Math.abs((await g.draft(1)).work.depth[0] - partial) < 0.01);
+    await smallSwing(false);
+    await g.up();
+    assert.deepEqual((await g.draft(1)).work.done, [0]);
   },
   async fit(g) {
     const s = await g.open(2, 'fit');
@@ -131,6 +198,43 @@ const plays = {
     await g.up();
     await g.p.waitForSelector('.carried', { state: 'hidden' });
     assert.equal((await g.draft(2)).work.count, 0);
+    const far = await g.box('.toy-view');
+    const rear = await g.mid(part(s.names[0]));
+    const front = await g.mid(part(s.names[1]));
+    const axle = await g.mid('.socket');
+    // The preview replaces the translucent axle with the real assembly,
+    // including the wheel behind the body. Cancelling restores the ghost.
+    const ghost = () => g.p.locator('.spin').evaluate(canvas => {
+      const pixels = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+      for (let i = 3; i < pixels.length; i += 4)
+        if (pixels[i] > 0 && pixels[i] < 255) return true;
+      return false;
+    });
+    assert.ok(await ghost());
+    await g.down(...rear);
+    await g.to(...axle);
+    assert.ok(await g.p.locator('.socket .i-check').isVisible());
+    assert.equal(await ghost(), false);
+    await g.interrupt();
+    assert.ok(await ghost());
+    assert.equal(await g.p.locator('.lifted, .carried:visible, .socket.over').count(), 0);
+    assert.equal((await g.draft(2)).work.count, 0, 'An interrupted drop must not fit the wheel');
+    await g.down(...rear);
+    await g.to(...axle);
+    await g.to(far.x + far.width - 8, far.y + 10);
+    assert.ok(await g.p.locator('.socket .i-plus').isVisible());
+    await g.up();
+    await g.p.waitForSelector('.carried', { state: 'hidden' });
+    assert.equal((await g.draft(2)).work.count, 0, 'A distant drop does not fit the wheel');
+    assert.equal((await g.draft(2)).misses, 0);
+    await g.down(...front);
+    await g.to(...axle);
+    assert.ok(await g.p.locator('.socket .i-close').isVisible());
+    await g.snap('fit-mismatch');
+    await g.to(far.x + far.width - 8, far.y + 10);
+    await g.up();
+    await g.p.waitForSelector('.carried', { state: 'hidden' });
+    assert.equal((await g.draft(2)).misses, 0, 'Pulling a wrong piece away is free');
     for (const [i, n] of s.names.entries()) {
       const spot = await g.mid('.socket');
       await g.down(...(await g.mid(part(n))));
@@ -138,6 +242,7 @@ const plays = {
       if (!i) await g.snap('fit-carry');
       await g.to(spot[0] + 12, spot[1] + 9);
       assert.equal(await g.p.locator('.carried.snapped').count(), 1);
+      if (!i) await g.snap('fit-ready');
       await g.up();
       await g.p.waitForFunction(
         ([k, n]) => JSON.parse(localStorage.getItem(k)).players[0].drafts[2].work.count === n,
@@ -146,7 +251,7 @@ const plays = {
     }
     await g.solved(2, 'fit');
     // Turning the toy moves the blue spot with it.
-    await g.open(13, 'fit');
+    const turned = await g.open(13, 'fit');
     const before = await g.mid('.socket');
     const c = await g.mid('.toy-view');
     await g.down(c[0], c[1]);
@@ -154,6 +259,17 @@ const plays = {
     await g.up();
     await g.p.waitForTimeout(200);
     assert.notDeepEqual(await g.mid('.socket'), before);
+    await g.down(...await g.mid(part(turned.names[0])));
+    await g.to(...await g.mid('.socket'));
+    assert.ok(await g.p.locator('.socket .i-check').isVisible());
+    await g.up();
+    assert.equal((await g.draft(13)).work.count, 1);
+    const other = g.p.locator('.piece:not([data-name="' + turned.names[1] + '"])').first();
+    await g.down(...await g.mid(other));
+    await g.to(...await g.mid('.socket'));
+    await g.up();
+    assert.equal((await g.draft(13)).misses, 1, 'Trying the wrong piece at the socket counts once');
+    assert.equal((await g.draft(13)).work.count, 1);
   },
   async sand(g) {
     const s = await g.open(8, 'sand');

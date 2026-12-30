@@ -554,7 +554,9 @@ header > * {
   width: 10px;
   height: 13px;
 }
-.calm * {
+.calm *,
+.calm *::before,
+.calm *::after {
   animation: none !important;
   transition: none !important;
   scroll-behavior: auto !important;
@@ -1479,12 +1481,23 @@ input:not([type]) {
   width: 100%;
   min-width: 0;
 }
-.job-nail .hammer-art {
+.hammer-pickup {
   position: absolute;
-  pointer-events: none;
+  pointer-events: auto;
   right: 0;
   bottom: 2%;
-  width: min(17vw, 18dvh);
+  width: max(48px, min(17vw, 18dvh));
+  touch-action: none;
+  cursor: grab;
+  border-radius: 26%;
+}
+.hammer-pickup[aria-pressed='true'] {
+  outline: 3px solid var(--gold);
+  box-shadow: 0 0 0 6px var(--teal);
+  background: #ffe9aa33;
+}
+.hammer-pickup .hammer-art {
+  width: 100%;
   filter: drop-shadow(0 0.55em 0.33em #210e096b);
 }
 /* The frame keeps the camera coordinates fixed, even in a cropped view. */
@@ -2042,6 +2055,30 @@ input:not([type]) {
   rotate: calc(var(--lift, 0) * 54deg);
   transition: rotate 0.06s ease-in;
 }
+.hand.hammer.inward {
+  transform-origin: 10% 44%;
+  scale: -1 1;
+}
+.job-nail.in-hand, .job-nail.in-hand button {
+  cursor: none;
+}
+.job-nail .target.aim::before,
+.birdhouse-scene .target:not(.aim)::before {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  inset: -12px;
+  border-radius: 50%;
+  background: conic-gradient(#7fe9bf calc(var(--power, 0) * 1turn), #17352fbb 0);
+  mask: radial-gradient(closest-side, transparent calc(100% - 5px), black calc(100% - 4px));
+}
+.birdhouse-scene .target:not(.aim)::before {
+  inset: -8px;
+  background: conic-gradient(var(--teal) calc(var(--depth, 0) * 1turn), transparent 0);
+}
+.job-nail .target.aim::after {
+  display: none;
+}
 .hand.hammer.raised img {
   transition: none;
 }
@@ -2153,9 +2190,18 @@ input:not([type]) {
   width: 66%;
   height: 66%;
 }
+.socket:not(.over) .i-check,
+.socket:not(.mismatch) .i-close,
+.socket:is(.over, .mismatch) .i-plus,
+.socket:is(.over, .mismatch)::after {
+  display: none;
+}
 .socket.over {
   background: var(--teal);
   scale: 1.25;
+}
+.socket.mismatch {
+  background: #a22c1e;
 }
 .pieces-row {
   display: flex;
@@ -2190,7 +2236,7 @@ input:not([type]) {
   filter: drop-shadow(0 0.8em 0.4em #77472891);
 }
 .toy-view .carried.snapped {
-  filter: drop-shadow(0 0 0.4em #fff6a8);
+  visibility: hidden;
 }
 .carried + .socket {
   z-index: 6;
