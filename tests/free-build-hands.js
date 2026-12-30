@@ -25,6 +25,11 @@ async function builder(touch, viewport, pieces = [], reducedMotion = 'no-prefere
   const cdp = touch && (await context.newCDPSession(p));
   const send = (type, at) =>
     cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [{ x: at[0], y: at[1] }] : [] });
+  const touches = (type, points) =>
+    cdp.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: points.map(([x, y], id) => ({ x, y, id })),
+    });
   const down = async (at) => {
     if (touch) return send('touchStart', at);
     await p.mouse.move(...at);
@@ -73,6 +78,7 @@ async function builder(touch, viewport, pieces = [], reducedMotion = 'no-prefere
     p,
     context,
     errors,
+    touches,
     down,
     go,
     up,
@@ -171,6 +177,21 @@ async function byHand(name, touch, viewport) {
   await b.up();
   await p.waitForFunction(() => !document.querySelector('.held-block'));
   assert.deepEqual((await pieces())[3], [0, 0, 0, 6, 0, 0]);
+  if (touch) {
+    // A tap with a second finger turns the block in the air.
+    const one = await tray(1);
+    const over = under(await at([0, 0, -2]));
+    const tapAt = await b.middle('.plaque');
+    await b.down(one);
+    await b.go([(one[0] + over[0]) / 2, (one[1] + over[1]) / 2]);
+    await b.go(over);
+    await b.touches('touchStart', [over, tapAt]);
+    await b.touches('touchEnd', [over]);
+    await b.go([over[0] + 1, over[1]]);
+    await b.up();
+    await p.waitForFunction(() => !document.querySelector('.held-block'));
+    assert.deepEqual((await pieces())[4], [1, 3, 0, 1, 1, 0]);
+  }
   if (!touch) {
     // R turns the block in the air. Esc lets it go without leaving.
     await b.down(await tray(1));
