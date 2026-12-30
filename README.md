@@ -23,6 +23,8 @@ You do the work with your own hands, by mouse or finger:
 
 A small moving hand shows what to do until you try it. Every tool also works with single taps.
 
+**The home screen is a workbench too.** Knock on the birdhouse and Sky comes out. Tap her to hear her sing, or carry her around and she flies home when you let go. Slide along the chisels to play them, rub the wood shavings, thump the mallet and tap Chip.
+
 **Continue** takes you to the next project. **Resume** opens your unfinished work. **Levels** lets you start anywhere. The light bulb gives you a hint. Tap the little speaker by the instructions to hear them where your browser has a voice.
 
 | Group | What you'll do | Try a project |
@@ -47,7 +49,7 @@ There are 321 steps in total. Get one star for finishing, one for avoiding mista
 
 **Free Build** lets you invent your own toys with eight kinds of blocks and ten finishes. Start from a clear board or choose a cottage, truck or castle with the **+** button. Drag a block onto the board, or choose one and tap a square. A wide piece spans three squares and moves in from the edge to fit. Set a block on top of another to build higher. Drag a placed block to move it, or drop it on the tray to put it away. Drag a color over the build to paint it. Tap with a second finger to turn a block in the air. The eraser removes pieces too. Save up to 12 designs per player.
 
-On a keyboard, use Tab to move between controls. Press Enter or Space to use them. A few presses finish a nail, a cut or a hole. Arrow keys move the pencil and angle pointer, turn finished toys or choose squares on the Free Build board. Enter adds a block and Delete removes one. M picks a block up to move it, C paints it and R turns the next one. Esc closes a menu or goes home.
+On a keyboard, use Tab to move between controls. Press Enter or Space to use them. That works for everything on the home screen's bench as well. A few presses finish a nail, a cut or a hole. Arrow keys move the pencil and angle pointer, turn finished toys or choose squares on the Free Build board. Enter adds a block and Delete removes one. M picks a block up to move it, C paints it and R turns the next one. Esc closes a menu or goes home.
 
 ## For families
 
@@ -71,7 +73,7 @@ Run `npm start` with Python 3 installed and visit [the local game](http://127.0.
 
 The [project plans](src/levels.js) and [3D models](src/models.js) share named parts. The [renderer](src/render.js) draws the wooden pieces, lighting, contact shadows and picking map on a canvas. It works without WebGL. The [motion code](src/motion.js) moves each part around its own hinge, axle or track. The [grip](src/grip.js) finds the position that keeps a held part under the finger, then lets it coast, swing or drop. The [puzzles](src/puzzles.js) include a packing solver that can find a next move or spot a dead end with the player's current pieces.
 
-The [hand tools](src/hands.js) follow the mouse or finger. The [bench](src/bench.js), [assembly](src/assembly.js) and [painting](src/painting.js) steps decide how much work each movement does. The [brush strokes](src/brushwork.js) show new paint only where the brush has been.
+The [hand tools](src/hands.js) follow the mouse or finger. The [bench](src/bench.js), [assembly](src/assembly.js) and [painting](src/painting.js) steps decide how much work each movement does. The [brush strokes](src/brushwork.js) show new paint only where the brush has been. The [home screen](src/homebench.js) lays its bird, tools and wood shavings over the painted picture.
 
 The [birdhouse close-up](src/birdhouse.js) uses separate portrait and landscape images. Its canvas draws each nail as it goes in and changes the paint on the roof, in the tin and on the brush. Turning the house opens its 3D model. All 50 projects and Free Build share a pine texture, lighting and shadows.
 

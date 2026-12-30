@@ -85,8 +85,10 @@ function home() {
       ${nav('story', 'Story', 'book', unlockedPages(player) > Math.max(1, player.readTo) ? 'new-story' : '')}
     </nav>`;
   if (!available) notice('Your browser isn’t saving progress.');
+  cleanup = benchPlay(app);
 }
 
+import { benchPlay } from './homebench.js';
 import { levels, level, ranks, chapter, taskFor } from './levels.js';
 import { practiceMenu } from './practice.js';
 import { model } from './models.js';

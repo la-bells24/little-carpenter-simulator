@@ -4601,3 +4601,119 @@ input:not([type]) {
   text-align: center;
   text-wrap: balance;
 }
+
+/* Things to touch on the home screen's bench */
+.menu::after,
+.menu .wordmark {
+  pointer-events: none;
+}
+.bench-play {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.bench-play > * {
+  position: absolute;
+  translate: -50% -50%;
+}
+.spot,
+.bird {
+  pointer-events: auto;
+  touch-action: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  border-radius: 12px;
+}
+.spot[hidden],
+.bird[hidden] {
+  display: none;
+}
+/* Sky looks out of the round door. */
+.door {
+  border-radius: 50%;
+  overflow: hidden;
+}
+.door img {
+  position: absolute;
+  width: 165%;
+  max-width: none;
+  left: 18%;
+  top: 14%;
+  transform: translate(75%, 40%);
+  visibility: hidden;
+}
+.door.peek img {
+  visibility: visible;
+  animation: peek 2.6s ease-in-out;
+}
+@keyframes peek {
+  0%,
+  100% {
+    transform: translate(75%, 40%);
+  }
+  22%,
+  42% {
+    transform: none;
+  }
+  50% {
+    transform: rotate(-7deg);
+  }
+  58%,
+  76% {
+    transform: none;
+  }
+}
+.bird {
+  translate: -36% -88%;
+  cursor: grab;
+  filter: drop-shadow(0 0.25em 0.2em #2a140880);
+}
+.bird img {
+  display: block;
+  width: 100%;
+}
+.bird.carried {
+  cursor: grabbing;
+  filter: drop-shadow(0 1.3em 0.5em #2a140860);
+}
+.bird.flip img {
+  transform: scaleX(-1);
+}
+.spot[data-spot='beaver'] {
+  background: url(../assets/hero.webp) var(--at) / var(--size) auto no-repeat;
+  /* Follow his outline, so only Chip moves. */
+  clip-path: polygon(
+    1% 17%,
+    9% 3%,
+    24% 0,
+    42% 3%,
+    55% 22%,
+    65% 46%,
+    79% 46%,
+    93% 50%,
+    100% 66%,
+    94% 82%,
+    77% 89%,
+    63% 92%,
+    55% 100%,
+    10% 100%,
+    9% 82%,
+    20% 64%,
+    13% 47%,
+    16% 36%,
+    2% 31%
+  );
+  transform-origin: 40% 100%;
+}
+.spot[data-spot='beaver']:focus-visible {
+  clip-path: none;
+}
+@media (max-aspect-ratio: 11/10) {
+  .spot[data-spot='beaver'] {
+    background-image: url(../assets/mobile.webp);
+  }
+}
