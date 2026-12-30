@@ -1,8 +1,9 @@
 import { $, $$, action, button, art, clamp, burst } from './ui.js';
 import { fx, scrape } from './audio.js';
 import { cutting } from './cutting.js';
+import { sanding } from './sanding.js';
 import { holes, boardMark, braceDirection, braceOK } from './puzzles.js';
-import { hand, follow, coach, shavings, middle, buzz } from './hands.js';
+import { hand, follow, boardTool, coach, shavings, middle, buzz } from './hands.js';
 
 const range = (n) => Array.from({ length: n }, (_, i) => i);
 const dust = ['#ffffd0', '#c27732', '#ffd678'];
@@ -13,7 +14,7 @@ function countChange(key, label) {
   return `<div class="stepper" aria-label="${label}">${button('work-' + key + '-minus', 'Decrease ' + label, 'minus')}<output id="value-${key}"></output>${button('work-' + key + '-plus', 'Increase ' + label, 'plus')}</div>`;
 }
 
-export function sand({ step, w, stage, hinted, check, message }) {
+export function sand({ step, w, stage, hinted, check, message, save }) {
   stage.innerHTML =
     label('Follow the grain', 'Rub back and forth along the scratches.') +
     wood(
@@ -28,93 +29,113 @@ export function sand({ step, w, stage, hinted, check, message }) {
         .join('')}</div>
       <div class="sanding-tool">${art('sander', 'tool-img')}</div>`,
     );
-  const cells = $$('.scuffs button', stage),
-    tool = $('.sanding-tool'),
-    board = $('.sand-board');
-  // How worn each patch is, from 0 (rough) to 1 (smooth).
-  const worn = cells.map((_, i) => (w.done.includes(i) ? 1 : 0));
+  const cells = $$('.scuffs button', stage);
+  const board = $('.sand-board', stage);
+  const tool = $('.sanding-tool', board);
   const scratches = cells.map((btn) => $('svg', btn));
+  const pad = sanding(step.rows, w);
   const chips = shavings(38, dust);
-  const hint = () => 'Rub across the dark marks a few times until they fade away.';
+  const meter = document.createElement('progress');
+  meter.setAttribute('aria-label', 'Board smoothed');
+  meter.max = cells.length;
+  $('.task-note', stage).append(meter);
+  const next = () => cells.findIndex((_, i) => !w.done.includes(i));
   function update() {
-    cells.forEach((btn, i) => {
-      btn.classList.toggle('smooth', w.done.includes(i));
-      btn.classList.toggle(
-        'suggest',
-        hinted() && i === cells.findIndex((_, k) => !w.done.includes(k)),
-      );
-      btn.setAttribute('aria-pressed', String(w.done.includes(i)));
-    });
+    const guide = hinted() ? next() : -1;
+    cells.forEach((btn, i) => btn.classList.toggle('suggest', i === guide));
     message('Sand the board.', w.done.length + ' of ' + cells.length + ' patches smooth.');
   }
-  function wear(i, amount) {
-    if (!cells[i] || w.done.includes(i)) return;
-    worn[i] += amount;
-    scratches[i].style.opacity = clamp(1 - 0.85 * worn[i], 0, 1);
-    if (worn[i] < 0.99) return;
-    burst(...middle(cells[i]), 5, dust);
-    buzz(8);
-    w.done.push(i);
-    update();
-    check();
+  function draw(changed, initial = false) {
+    if (!changed.length) return;
+    let finished = false;
+    for (const i of changed) {
+      const amount = pad.progress(i);
+      const smooth = amount === 1;
+      cells[i].classList.toggle('smooth', smooth);
+      cells[i].setAttribute('aria-pressed', String(smooth));
+      cells[i].setAttribute('aria-description', Math.round(100 * amount) + '% smooth');
+      // Wear follows the leading edge of the pad, even halfway across a mark.
+      const stops = w.wear[i]?.map((n) => 'rgba(0,0,0,' + (1 - n * 0.9) + ')');
+      scratches[i].style.maskImage = stops ? 'linear-gradient(to right,' + stops.join(',') + ')' : '';
+      if (smooth && !initial) {
+        burst(...middle(cells[i]), 5, dust);
+        finished = true;
+      }
+    }
+    meter.value = cells.reduce((sum, _, i) => sum + pad.progress(i), 0);
+    if (finished) {
+      buzz(8);
+      update();
+      check();
+    }
   }
-  let box, park;
-  const inside = (n, count) => clamp(Math.floor(n * count), 0, count - 1);
-  function patch(x, y) {
-    const u = (x - box.left) / box.width,
-      v = (y - box.top) / box.height;
-    // Rubbing past the end of the board still reaches the last patch.
-    if (u < -0.08 || u > 1.08 || v < -0.3 || v > 1.3) return -1;
-    return inside(v, step.rows) * 5 + inside(u, 5);
-  }
-  function hold(e) {
+  draw(range(cells.length), true);
+  update();
+
+  let box, last, tap, moved;
+  function hold(x, y, key) {
     const b = board.getBoundingClientRect();
-    tool.style.left = e.clientX - b.left + 'px';
-    tool.style.top = e.clientY - b.top + 'px';
+    tool.style.setProperty('--x', x - b.left + 'px');
+    tool.style.setProperty('--y', y - b.top + 'px');
+    let u = 5 * (x - box.left) / box.width;
+    const v = step.rows * (y - box.top) / box.height;
+    // Arrows can take the pad all the way to either end of the board.
+    if (key && (u < 1 || u > 4)) u = u < 1 ? 0 : 5;
+    return [u, v];
   }
-  follow(board, {
-    down(e) {
-      box = $('.scuffs', stage).getBoundingClientRect();
-      clearTimeout(park);
+  const release = boardTool(stage, cells, 5, {
+    down(x, y, target, key) {
+      if (!board.contains(target)) return false;
+      box = $('.scuffs', board).getBoundingClientRect();
+      tap = cells.indexOf(target.closest('button'));
+      moved = false;
       tool.classList.add('moving');
-      hold(e);
-      scrape('sand', 0.6);
-      wear(patch(e.clientX, e.clientY), 0.34);
+      last = hold(x, y, key);
     },
-    move(e, dx, dy) {
-      hold(e);
-      const distance = Math.hypot(dx, dy);
-      scrape('sand', distance / 14);
-      chips(e.clientX, e.clientY, distance);
-      // Rubbing with the grain works better than rubbing across it.
-      const work = Math.abs(dx) / (box.width / 5) + (0.4 * Math.abs(dy) * step.rows) / box.height;
-      const parts = Math.ceil(distance / 7);
-      for (let k = 0; k < parts; k++) {
-        const t = (k + 0.5) / parts;
-        wear(patch(e.clientX - dx * t, e.clientY - dy * t), (0.55 * work) / parts);
+    move(x, y, key) {
+      const point = hold(x, y, key);
+      const distance = Math.hypot(
+        ((point[0] - last[0]) * box.width) / 5,
+        ((point[1] - last[1]) * box.height) / step.rows,
+      );
+      if (!moved && distance < 4) return;
+      moved = true;
+      const changed = pad.rub(last, point);
+      last = point;
+      if (changed.length) {
+        scrape('sand', distance / 14);
+        chips(x, y, distance);
+        draw(changed);
       }
     },
-    up() {
-      park = setTimeout(() => tool.classList.remove('moving'), 700);
+    up(released, keyboard) {
+      tool.classList.remove('moving');
+      last = null;
+      if (released && !moved && tap >= 0) {
+        scrape('sand', 0.6);
+        draw(pad.tap(tap, keyboard));
+      }
+      save();
     },
   });
-  update();
   const stopCoach = coach(stage, 'rub', () => {
-    const r = $('.scuffs', stage).getBoundingClientRect();
-    const y = r.top + r.height / 2 / step.rows;
-    return [r.left + r.width * 0.2, y, r.left + r.width * 0.75, y];
+    const i = next();
+    if (i < 0) return;
+    const r = $('.scuffs', board).getBoundingClientRect();
+    const y = middle(cells[i])[1];
+    return [r.left + r.width * 0.1, y, r.right - r.width * 0.1, y];
   });
   return {
-    hint,
+    hint: () => 'Rub across the dark marks a few times until they fade away.',
     guide: update,
     destroy() {
       stopCoach();
-      clearTimeout(park);
+      release();
     },
     action(act, el, e) {
-      if (act !== 'work-sand' || e.detail) return;
-      fx('paint');
-      wear(+el.dataset.index, 1);
+      if (act !== 'work-sand' || e.detail || last) return;
+      scrape('sand');
+      draw(pad.tap(+el.dataset.index, true));
     },
   };
 }
@@ -215,7 +236,10 @@ export function drill({ stage, step, w, message, hinted, miss, check, save }) {
   const codes = holes(step);
   const spot = (r, c) => String.fromCharCode(65 + r) + (c + 1);
   stage.innerHTML = `
-    <div class="paper hole-plan">${art('drill')}<div class="hole-list">${step.holes.map((h, i) => `<span data-index="${i}">${h}</span>`).join('')}</div></div>
+    <div class="paper hole-plan">
+      <div class="drill-dock">${art('drill')}<b aria-hidden="true"></b></div>
+      <div class="hole-list">${step.holes.map((h, i) => `<span data-index="${i}">${h}</span>`).join('')}</div>
+    </div>
     ${wood(
       'hole-board',
       `<div class="hole-grid" style="--cols:${cols};--rows:${rows}">
@@ -236,40 +260,59 @@ export function drill({ stage, step, w, message, hinted, miss, check, save }) {
         .join('')}
     </div>`,
     )}`;
+  const grid = $('.hole-grid', stage);
+  const address = $('.drill-dock b', stage);
+  const cells = $$('.pilot', grid);
+  const plan = $$('.hole-list span', stage);
+  const labels = $$('b', grid);
+  const bit = hand('drill');
+  const chips = shavings(110);
   const hint = () => {
-    const left = codes.filter((c) => !w.done.includes(c));
-    return left.length
-      ? 'Hold the drill on ' + left[0] + '. The letter is the row. The number is the column.'
+    const left = codes.find((c) => !w.done.includes(c));
+    return left
+      ? 'Hold the drill on ' + left + '. The letter is the row. The number is the column.'
       : 'All holes are drilled.';
   };
+  function showDepth(btn, depth) {
+    btn.style.setProperty('--depth', depth);
+    const mark = plan[codes.indexOf(btn.dataset.code)];
+    if (mark) mark.style.setProperty('--bore', Math.round(depth * 100) + '%');
+    if (depth) btn.setAttribute('aria-description', Math.round(depth * 100) + '% drilled');
+  }
   function update() {
-    $$('.hole-list span', stage).forEach((el, i) =>
-      el.classList.toggle('check', w.done.includes(codes[i])),
-    );
-    $$('.pilot', stage).forEach((btn) => {
+    plan.forEach((el, i) => el.classList.toggle('check', w.done.includes(codes[i])));
+    cells.forEach((btn) => {
       const code = btn.dataset.code,
         done = w.done.includes(code);
       btn.classList.toggle('drilled', done);
-      btn.style.setProperty('--depth', done ? 1 : w.depth[code] || 0);
-      btn.classList.toggle(
-        'guide-hole',
-        !done && codes.includes(code) && (hinted() || step.cols <= 4),
-      );
+      showDepth(btn, done ? 1 : w.depth[code] || 0);
+      btn.classList.toggle('guide-hole', !done && codes.includes(code) && (hinted() || cols <= 4));
       btn.setAttribute('aria-pressed', String(done));
     });
     message(
       mirror ? 'Mirror the plan.' : 'Drill the marked holes.',
       mirror
-        ? 'Read numbers from the right. On this board, 1 becomes ' +
-            cols +
-            '. The letter stays the same.'
-        : 'Find a hole on the plan. Press and hold to drill it.',
+        ? 'Count from the right. Column 1 becomes ' + cols + '. Keep the same row.'
+        : 'Hold on a spot from the plan. Slide to the next and pause.',
     );
   }
   update();
-  const bit = hand('drill');
-  let held = null,
-    raf;
+
+  // Show the row and column under the tool, even on a blank spot. The
+  // player still works out which columns to use on a mirrored plan.
+  let aimed;
+  function aim(btn) {
+    if (aimed === btn) return;
+    aimed?.classList.remove('aim');
+    aimed = btn;
+    btn?.classList.add('aim');
+    address.textContent = btn?.dataset.code || '';
+    const i = cells.indexOf(btn);
+    labels.forEach((label, n) => {
+      const aligned = n === 1 + (i % cols) || n === 1 + cols + Math.floor(i / cols);
+      label.classList.toggle('aim', i >= 0 && aligned);
+    });
+  }
   function allowed(code) {
     if (w.done.includes(code)) return false;
     if (codes.includes(code)) return true;
@@ -285,8 +328,8 @@ export function drill({ stage, step, w, message, hinted, miss, check, save }) {
     const depth = (w.depth[code] || 0) + amount;
     if (depth < 0.99) {
       w.depth[code] = depth;
-      btn.style.setProperty('--depth', depth);
-      return false;
+      showDepth(btn, depth);
+      return;
     }
     delete w.depth[code];
     w.done.push(code);
@@ -297,42 +340,77 @@ export function drill({ stage, step, w, message, hinted, miss, check, save }) {
     check();
     return true;
   }
-  function rest() {
+
+  // A finished hole stops the motor. The player can still carry the drill.
+  let contact, raf;
+  function lift() {
     cancelAnimationFrame(raf);
-    held = null;
-    bit.away();
-    stage.classList.remove('in-hand');
+    contact = null;
+    bit.el.classList.remove('working');
   }
-  follow($('.hole-grid', stage), {
-    down(e) {
-      const btn = e.target.closest('.pilot');
-      if (!btn || !allowed(btn.dataset.code)) return false;
-      const [x, y] = middle(btn);
-      held = { btn, last: performance.now(), given: 0 };
-      stage.classList.add('in-hand');
-      bit.move(x, y);
+  function turn() {
+    const now = performance.now();
+    const { btn, last } = contact;
+    if (now > last) {
+      const ms = Math.min(60, now - last);
+      contact.last = now;
+      contact.given += ms / drillTime;
       bit.el.classList.add('working');
-      const chips = shavings(110);
-      const turn = () => {
-        const now = performance.now();
-        const step = Math.min(60, now - held.last) / drillTime;
-        held.last = now;
-        held.given += step;
-        scrape('drill');
-        chips(x, y, step * drillTime);
-        if (deepen(btn, step)) return rest();
-        raf = requestAnimationFrame(turn);
-      };
-      turn();
+      scrape('drill');
+      chips(...middle(btn), ms);
+      if (deepen(btn, ms / drillTime)) {
+        lift();
+        if (w.done.length === codes.length) bit.away();
+        return;
+      }
+    }
+    raf = requestAnimationFrame(turn);
+  }
+  function carry(x, y, btn, first = false) {
+    if (w.done.length === codes.length) return;
+    if (btn) [x, y] = middle(btn);
+    bit.move(x, y);
+    bit.el.classList.toggle('inward', x + bit.el.offsetWidth > innerWidth);
+    aim(btn);
+    if (contact?.btn === btn) return;
+    lift();
+    if (!btn || !codes.includes(btn.dataset.code) || w.done.includes(btn.dataset.code)) return;
+    // Let the bit settle before it bites. Passing over a hole won't score it.
+    contact = { btn, last: performance.now() + (first ? 0 : 90), given: 0 };
+    raf = requestAnimationFrame(turn);
+  }
+  const release = boardTool(stage, cells, cols, {
+    down(x, y, target) {
+      const btn = target.closest('.pilot');
+      if (!btn && !target.closest('.drill-dock')) return false;
+      if (btn && !w.done.includes(btn.dataset.code) && !allowed(btn.dataset.code)) return false;
+      stage.classList.add('in-hand');
+      carry(x, y, btn, true);
     },
-    up() {
-      if (!held) return;
-      const { btn, given } = held;
-      rest();
-      // Three quick taps make a hole too.
-      if (given < 0.34) deepen(btn, 0.34 - given);
+    move(x, y) {
+      const btn = document.elementFromPoint(x, y)?.closest('.pilot') || null;
+      carry(x, y, btn);
+    },
+    up(released, keyboard) {
+      // Three quick taps work too. A cancelled press never earns a tap.
+      if (contact && released) {
+        const extra = (keyboard ? 1 : 0.34) - contact.given;
+        if (extra > 0) deepen(contact.btn, extra);
+      }
+      lift();
+      bit.away();
+      stage.classList.remove('in-hand');
+      aim(keyboard ? document.activeElement.closest('.pilot') : null);
       save();
     },
+  });
+  grid.addEventListener('focusin', (e) => aim(e.target.closest('.pilot')));
+  grid.addEventListener('focusout', () => aim(null));
+  grid.addEventListener('pointermove', (e) => {
+    if (!e.buttons && e.pointerType === 'mouse') aim(e.target.closest('.pilot'));
+  });
+  grid.addEventListener('pointerleave', () => {
+    if (!stage.classList.contains('in-hand')) aim(null);
   });
   const stopCoach = coach(stage, 'press', () => {
     const btn = $('.guide-hole', stage);
@@ -344,11 +422,12 @@ export function drill({ stage, step, w, message, hinted, miss, check, save }) {
     guide: update,
     destroy() {
       stopCoach();
-      cancelAnimationFrame(raf);
+      release();
       bit.destroy();
     },
     action(act, el, e) {
-      if (act !== 'work-drill' || e.detail || !allowed(el.dataset.code)) return;
+      if (act !== 'work-drill' || e.detail || stage.classList.contains('in-hand')) return;
+      if (!allowed(el.dataset.code)) return;
       fx('drill');
       deepen(el, 1);
     },

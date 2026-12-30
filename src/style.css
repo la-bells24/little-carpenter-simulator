@@ -2051,6 +2051,13 @@ input:not([type]) {
 .hand.drill.working img {
   animation: drilling 0.07s linear infinite alternate;
 }
+.hand.drill.inward {
+  transform-origin: 3% 66.5%;
+  scale: -1 1;
+}
+.hand.drill:not(.working) {
+  opacity: 0.58;
+}
 .hand.brush {
   rotate: -7deg;
   transform-origin: 21% 84%;
@@ -2493,6 +2500,9 @@ input:not([type]) {
   border-radius: 0.9em;
   touch-action: none;
 }
+.scuffs button:not(:disabled) {
+  transform: none;
+}
 .scuffs svg {
   width: 92%;
   height: 86%;
@@ -2509,15 +2519,42 @@ input:not([type]) {
   top: -0.5em;
   width: 22%;
   translate: -25% -90%;
-  pointer-events: none;
+  cursor: grab;
+  touch-action: none;
   filter: drop-shadow(0.19em 0.41em 0.23em #7236136b);
 }
 .sanding-tool.moving {
   right: auto;
+  left: var(--x);
+  top: var(--y);
+  pointer-events: none;
   translate: -50% -76%;
+}
+.sand-board:has(.moving), .sand-board:has(.moving) button {
+  cursor: grabbing;
 }
 .job-sand .task-note {
   margin-right: 9vw;
+}
+.job-sand progress {
+  display: block;
+  width: 100%;
+  height: 0.34em;
+  margin-top: 0.54em;
+  border: 0;
+  border-radius: 1em;
+  overflow: hidden;
+  appearance: none;
+  background: #dfbf95;
+}
+.job-sand progress::-webkit-progress-bar {
+  background: #dfbf95;
+}
+.job-sand progress::-webkit-progress-value {
+  background: var(--teal);
+}
+.job-sand progress::-moz-progress-bar {
+  background: var(--teal);
 }
 .hole-plan {
   display: flex;
@@ -2526,8 +2563,30 @@ input:not([type]) {
   gap: 0.73em;
   padding: 0.51em 1em;
 }
-.hole-plan img {
-  max-height: 2.91em;
+.drill-dock {
+  display: grid;
+  place-items: center;
+  flex: none;
+  cursor: grab;
+  touch-action: none;
+}
+.drill-dock > * {
+  grid-area: 1 / 1;
+}
+.drill-dock img {
+  width: 2.91em;
+}
+.drill-dock b {
+  display: none;
+  color: #88411b;
+  font-size: 1.07em;
+  font-weight: 1000;
+}
+.in-hand .drill-dock b {
+  display: block;
+}
+.in-hand .hole-plan img {
+  visibility: hidden;
 }
 .hole-list {
   display: flex;
@@ -2538,12 +2597,23 @@ input:not([type]) {
 }
 .hole-list span {
   display: block;
+  position: relative;
   border-radius: 0.46em;
   padding: 0.29em 0.46em;
   background: var(--teal);
   color: white;
   letter-spacing: 0.05em;
   border: 2px solid var(--ink);
+}
+.hole-list span:not(.check)::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: var(--bore);
+  height: 0.2em;
+  background: var(--gold);
+  border-radius: 1em;
 }
 .hole-list .check {
   background: #e4e1bf;
@@ -2569,6 +2639,18 @@ input:not([type]) {
   justify-self: center;
   font-size: 1.02em;
   padding: 0.09em 0.42em;
+}
+.hole-grid b.aim {
+  background: var(--teal);
+  color: white;
+  border-radius: 0.5em;
+}
+.hole-grid .pilot.aim i {
+  outline: 2px solid var(--ivory);
+  outline-offset: 1px;
+}
+.hole-grid .pilot:not(:disabled) {
+  transform: none;
 }
 .pilot {
   --depth: 0;
