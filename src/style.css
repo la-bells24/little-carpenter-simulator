@@ -1228,7 +1228,11 @@ input:not([type]) {
   cursor: grab;
   touch-action: none;
 }
-.spin:active {
+.spin.movable {
+  cursor: pointer;
+}
+.spin:active,
+.spin.playing {
   cursor: grabbing;
 }
 @media (max-width: 680px) {

@@ -37,7 +37,7 @@ There are 321 steps in total. Get one star for finishing, one for avoiding mista
 
 **Practice** on the level map lets you try any of the 321 steps on its own. Pick a group and a tool. Chip suggests a step where you used a hint or needed another try. Solve it on your own to clear the suggestion. Tap **Another** for the same skill on a different toy. This leaves your stars, projects and shelf alone. You can also tap the restart arrow in a project and choose **Practice just this step**.
 
-**Try it** brings a finished toy to life. Spin a propeller, roll a marble down ramps or use the treehouse pulley to lift a basket of apples. Use the slider to set a clock to the minute or see which way each gear turns. Drag to look around a toy, use the arrows to turn it or save a picture of your favorite pose. Return to **My Builds** to play again.
+**Play with a finished toy** by taking hold of the part that moves. Flick a windmill and it keeps turning. Pull a drawer open, push the swings, ring the bell or turn the clock hands. Let go of the marble and it rolls down the rest of the ramps. A tap gives a part a push. Drag the space around a toy, or a part that stays still, to look at it from another side. **Try it** and the slider play the same moves, and you can save a picture of your favorite pose. Return to **My Builds** to play again.
 
 **Story** opens *Room for One More*. Sky wants to invite her friends for tea. How will a fox fit through a birdhouse door? Read the first page right away, then unlock another illustrated page for every ten different projects. You can build in any order, skip the story or come back later. Each player has a bookmark. Turn pages with the buttons or arrow keys and tap the speaker to listen.
 
@@ -50,7 +50,7 @@ On a keyboard, use Tab to move between controls. Press Enter or Space to use the
 ## For families
 
 - Choose the player picture for up to six separate profiles. Pick a nickname. Profiles, stars, work in progress and designs stay in this browser. Clearing site data removes them. Private browsing may discard them when the window closes.
-- After the first online visit finishes caching the game, you can play offline in browsers that support service workers. Read-aloud depends on your device's voices. Settings lets you mute tool sounds or choose **Less motion**, which also turns off the moving hand and vibration. With less motion on, **Try it** moves a toy one step per tap. The slider still works.
+- After the first online visit finishes caching the game, you can play offline in browsers that support service workers. Read-aloud depends on your device's voices. Settings lets you mute tool sounds or choose **Less motion**, which also turns off the moving hand and vibration. With less motion on, toys stop when you let go and **Try it** moves them one step per tap. The slider still works.
 - This is a pretend workshop. Ask an adult to help with real tools. Dimensions, cut allowances and connections are simplified for the puzzles. These toys are not construction plans.
 
 ## Run and test
@@ -67,7 +67,7 @@ Run `npm start` with Python 3 installed and visit [the local game](http://127.0.
 
 ## Inside the workshop
 
-The [project plans](src/levels.js) and [3D models](src/models.js) share named parts. The [renderer](src/render.js) draws the wooden pieces, lighting, contact shadows and picking map on a canvas. It works without WebGL. The [motion code](src/motion.js) moves each part around its own hinge, axle or track. The [puzzles](src/puzzles.js) include a packing solver that can find a next move or spot a dead end with the player's current pieces.
+The [project plans](src/levels.js) and [3D models](src/models.js) share named parts. The [renderer](src/render.js) draws the wooden pieces, lighting, contact shadows and picking map on a canvas. It works without WebGL. The [motion code](src/motion.js) moves each part around its own hinge, axle or track. The [grip](src/grip.js) finds the position that keeps a held part under the finger, then lets it coast, swing or drop. The [puzzles](src/puzzles.js) include a packing solver that can find a next move or spot a dead end with the player's current pieces.
 
 The [hand tools](src/hands.js) follow the mouse or finger. The [bench](src/bench.js), [assembly](src/assembly.js) and [painting](src/painting.js) steps decide how much work each movement does. The [brush strokes](src/brushwork.js) show new paint only where the brush has been.
 

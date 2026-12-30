@@ -399,5 +399,12 @@ export function demonstration(id) {
   const pose = (t) => parts.map((p) => posePart(id, p, bounded(t)));
   const [yaw, pitch] = views[id] || [];
   const framePoints = sweptPoints(parts, pose);
-  return { label, seconds, reverse, parts, pose, framePoints, yaw, pitch };
+  const place = (p, t) => posePart(id, p, bounded(t));
+  // Which parts can a player get hold of?
+  const outline = (p) => JSON.stringify([p.at, p.rot, p.pivotTurn, p.size]);
+  const moves = parts.map((p) => {
+    const start = outline(place(p, 0));
+    return [0.05, 0.2, 0.3, 0.55, 0.8, 1].some((t) => outline(place(p, t)) !== start);
+  });
+  return { label, seconds, reverse, parts, pose, place, moves, framePoints, yaw, pitch };
 }

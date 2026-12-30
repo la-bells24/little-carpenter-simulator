@@ -400,8 +400,9 @@ function renderMotion(parts, width, height, options) {
   }
   const pixels = layer.pixels.slice();
   const moving = parts.map((p, i) => (layer.fixed[i] ? null : world(p)));
-  raster(moving, layer.cam, layer.depth.slice(), pixels, options);
-  return { pixels, cam: layer.cam };
+  const depth = layer.depth.slice();
+  raster(moving, layer.cam, depth, pixels, options);
+  return { pixels, depth, cam: layer.cam };
 }
 export function render(parts, width, height, options = {}) {
   if (options.layer && options.fast) return renderMotion(parts, width, height, options);
@@ -417,7 +418,7 @@ export function render(parts, width, height, options = {}) {
   }
   raster(models, cam, depth, pixels, options, shadow);
   if (!options.fast) contact(cam, depth, pixels);
-  return { pixels, cam };
+  return { pixels, depth, cam };
 }
 
 export function draw(canvas, parts, options = {}) {
@@ -432,11 +433,18 @@ export function draw(canvas, parts, options = {}) {
   if (canvas.width !== w) canvas.width = w;
   if (canvas.height !== h) canvas.height = h;
   if (options.pick) options.hit = new Uint16Array(w * h);
-  const { pixels, cam } = render(parts, w, h, options);
+  const { pixels, depth, cam } = render(parts, w, h, options);
   canvas.getContext('2d').putImageData(new ImageData(pixels, w, h), 0, 0);
   return {
     ...cam,
     pick: (x, y) => options.hit?.[Math.floor(y * h) * w + Math.floor(x * w)] - 1,
+    // The place on the wood under a pixel, back in toy blocks.
+    surface(x, y) {
+      const a = Math.floor(x * w),
+        b = Math.floor(y * h);
+      const v = [a + 0.5 - cam.ox, b + 0.5 - cam.oy, depth[b * w + a]].map((n) => n / cam.scale);
+      return [0, 1, 2].map((i) => cam.r[i] * v[0] + cam.u[i] * v[1] + cam.f[i] * v[2]);
+    },
     percent(p) {
       const [x, y] = cam.project(p);
       return [(100 * x) / w, (100 * y) / h];
