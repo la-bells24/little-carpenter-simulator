@@ -252,30 +252,15 @@ export function birdhouse(stage, work) {
       dipped = -1;
       strokes = null;
     },
-    // The middle of the roof on the screen, for the moving hand.
-    roof() {
-      const b = canvas.getBoundingClientRect();
-      const [x, y, w, h] = (canvas.width < canvas.height ? tall : wide).paint[0];
-      const at = (u, v) => [
-        b.left + ((x + w * u) * b.width) / canvas.width,
-        b.top + ((y + h * v) * b.height) / canvas.height,
-      ];
-      return [...at(0.5, 0.35), ...at(0.8, 0.7)];
-    },
     coat(color) {
       if (!areas) return null;
       dipped = color;
-      const { width, height } = canvas;
-      const radius = width < height ? 78 : 70;
-      const work = (strokes = brushwork(width, height, areas[0].points(9), radius));
+      const view = canvas.width < canvas.height ? tall : wide;
+      const work = (strokes = brushwork(canvas, areas[0].points(9), view.paint[0]));
       return {
         ...work,
         show: update,
-        valid: () => strokes === work && stage.isConnected && canvas.offsetParent !== null,
-        place(x, y) {
-          const b = canvas.getBoundingClientRect();
-          return [((x - b.left) * width) / b.width, ((y - b.top) * height) / b.height];
-        },
+        valid: () => strokes === work && canvas.offsetParent !== null,
       };
     },
   };
