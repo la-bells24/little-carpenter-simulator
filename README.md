@@ -43,9 +43,9 @@ There are 321 steps in total. Get one star for finishing, one for avoiding mista
 
 **My certificate** appears when you finish all 50 projects in any order. You can also open it by tapping the star count. The printable PNG shows your stars and five toys in your own paint colors. You can change the nickname on the certificate without changing the player profile. The game makes the picture on your device.
 
-**Free Build** lets you invent your own toys with eight kinds of blocks and ten finishes. Start from a clear board or choose a cottage, truck or castle with the **+** button. Tap the board to place a part. A wide piece spans three squares, centered where you tap. Tap a piece to build higher. Choose the eraser to remove a piece. Save up to 12 designs per player.
+**Free Build** lets you invent your own toys with eight kinds of blocks and ten finishes. Start from a clear board or choose a cottage, truck or castle with the **+** button. Drag a block onto the board, or choose one and tap a square. A wide piece spans three squares and moves in from the edge to fit. Set a block on top of another to build higher. Drag a placed block to move it, or drop it on the tray to put it away. Drag a color over the build to paint it. Tap with a second finger to turn a block in the air. The eraser removes pieces too. Save up to 12 designs per player.
 
-On a keyboard, use Tab to move between controls. Press Enter or Space to use them. A few presses finish a nail, a cut or a hole. Arrow keys move the pencil and angle pointer, turn finished toys or choose squares on the Free Build board. Enter adds a block and Delete removes one. Esc closes a menu or goes home.
+On a keyboard, use Tab to move between controls. Press Enter or Space to use them. A few presses finish a nail, a cut or a hole. Arrow keys move the pencil and angle pointer, turn finished toys or choose squares on the Free Build board. Enter adds a block and Delete removes one. M picks a block up to move it, C paints it and R turns the next one. Esc closes a menu or goes home.
 
 ## For families
 
