@@ -15,7 +15,10 @@ You do the work with your own hands, by mouse or finger:
 - **Hammer:** hold longer for a harder hit. Light taps work too, but take a few more.
 - **Fit:** drag a part to its place. It clicks in when it's close.
 - **Sand:** rub until the scratches are gone.
-- **Saw:** set the mark, tap **Saw** or **Cut**, then rub back and forth until the end drops off.
+- **Measure** by sliding the pencil along the ruler. The number below shows your mark. The arrows on the wood show how much you will keep. Pull the pencil across the wood to draw your line.
+- **Set an angle** by turning the red pointer. Pull it toward the pin to draw the cut.
+- **Saw** back and forth on the line until the pieces separate. You can also tap **Saw** or **Cut** to draw the line and keep tapping to cut. The green bar shows your progress. You can leave a project mid-cut and pick it up later.
+- **Plan cuts** by carrying each piece onto a board. Slide it between other pieces to choose the order. Striped gaps show the wood lost to the saw. Tap a piece to put it back in the tray. Undo and Redo step through individual moves.
 - **Drill:** press and hold until the drill goes through.
 - **Join:** slide the tab up or down, pull its edge to size it and push it in.
 - **Brace:** pull a brace from corner to corner, then push the frame to see if it wobbles.
@@ -51,7 +54,9 @@ There are 321 steps in total. Get one star for finishing, one for avoiding mista
 
 **Free Build** lets you invent your own toys with eight kinds of blocks and ten finishes. Start from a clear board or choose a cottage, truck or castle with the **+** button. Drag a block onto the board, or choose one and tap a square. A wide piece spans three squares and moves in from the edge to fit. Set a block on top of another to build higher. Drag a placed block to move it, or drop it on the tray to put it away. Drag a color over the build to paint it. Tap with a second finger to turn a block in the air. The eraser removes pieces too. Save up to 12 designs per player.
 
-On a keyboard, use Tab to move between controls. Press Enter or Space to use them. That works for everything on the home screen's bench, the cloth and the stars as well. A few presses finish a nail, a cut or a hole. Arrow keys move the pencil and angle pointer, turn finished toys or choose squares on the Free Build board. Enter adds a block and Delete removes one. M picks a block up to move it, C paints it and R turns the next one. Esc closes a menu or goes home.
+On a keyboard, use Tab to move between controls. Press Enter or Space to use them. That works for everything on the home screen's bench, the cloth and the stars as well. A few presses finish a nail, a cut or a hole. Arrow keys move the pencil and angle pointer, turn finished toys or choose squares on the Free Build board. In Free Build, Enter adds a block and Delete removes one. M picks a block up to move it, C paints it and R turns the next one. Esc closes a menu or goes home.
+
+When planning cuts, press M on a piece to pick it up. Up and Down change boards. Left and Right slide the piece past its neighbors. Press Enter to place it, Delete to return it to the tray or Esc to cancel.
 
 ## For families
 
@@ -75,7 +80,7 @@ Run `npm start` with Python 3 installed and visit [the local game](http://127.0.
 
 The [project plans](src/levels.js) and [3D models](src/models.js) share named parts. The [renderer](src/render.js) draws the wooden pieces, lighting, contact shadows and picking map on a canvas. It works without WebGL. The [motion code](src/motion.js) moves each part around its own hinge, axle or track. The [grip](src/grip.js) finds the position that keeps a held part under the finger, then lets it coast, swing or drop. The [puzzles](src/puzzles.js) include a packing solver that can find a next move or spot a dead end with the player's current pieces.
 
-The [hand tools](src/hands.js) follow the mouse or finger. The [bench](src/bench.js), [assembly](src/assembly.js) and [painting](src/painting.js) steps decide how much work each movement does. The [brush strokes](src/brushwork.js) show new paint only where the brush has been. The [home screen](src/homebench.js) lays its bird, tools and wood shavings over the painted picture. When a toy is done, the [cloth](src/unveil.js) hangs on its outline and moves like real linen, and the [party](src/party.js) looks after the stars and confetti.
+The [hand tools](src/hands.js) follow the mouse or finger. The [bench](src/bench.js), [assembly](src/assembly.js) and [painting](src/painting.js) steps decide how much work each movement does. The [cutting tools](src/cutting.js) share the pencil and saw gestures. The [planning board](src/planning.js) uses the same [cut list](src/cutlist.js) for previews and saved moves. The [brush strokes](src/brushwork.js) show new paint only where the brush has been. The [home screen](src/homebench.js) lays its bird, tools and wood shavings over the painted picture. When a toy is done, the [cloth](src/unveil.js) hangs on its outline and moves like real linen, and the [party](src/party.js) looks after the stars and confetti.
 
 The [birdhouse close-up](src/birdhouse.js) uses separate portrait and landscape images. Its canvas draws each nail as it goes in and changes the paint on the roof, in the tin and on the brush. Turning the house opens its 3D model. All 50 projects and Free Build share a pine texture, lighting and shadows.
 

@@ -1,10 +1,10 @@
-import { $, $$, action, button, art, icon, clamp, burst } from './ui.js';
+import { $, $$, action, button, art, clamp, burst } from './ui.js';
 import { fx, scrape } from './audio.js';
-import { holes, boardMark, braceDirection, braceOK, cost, solvePlan } from './puzzles.js';
+import { cutting } from './cutting.js';
+import { holes, boardMark, braceDirection, braceOK } from './puzzles.js';
 import { hand, follow, coach, shavings, middle, buzz } from './hands.js';
 
 const range = (n) => Array.from({ length: n }, (_, i) => i);
-const fraction = (n) => Math.round(n * 100) / 100;
 const dust = ['#ffffd0', '#c27732', '#ffd678'];
 const label = (title, desc = '') =>
   `<div class="task-note paper"><h2>${title}</h2>${desc ? '<p>' + desc + '</p>' : ''}</div>`;
@@ -119,187 +119,92 @@ export function sand({ step, w, stage, hinted, check, message }) {
   };
 }
 
-// A saw that is resting in a cut. It slides with the hand and the cut gets
-// deeper with every bit of travel, in either direction.
-function sawing({ need, axis, cut, chips = shavings(30) }) {
-  let slide = 0;
-  return {
-    stroke(e, dx, dy) {
-      const distance = Math.hypot(dx, dy);
-      const [ax, ay] = axis();
-      slide = clamp(slide + dx * ax + dy * ay, -26, 26);
-      scrape('saw', distance / 13);
-      chips(e.clientX, e.clientY, distance);
-      cut(distance / need(), slide);
-    },
-  };
-}
-
-export function measure({ stage, step, w, level, message, miss, hinted, check, save }) {
+export function measure(ctx) {
+  const { stage, step, w, level, hinted } = ctx;
   const { max, start, part, length, question, reason } = step;
-  const mark = boardMark(step),
-    inc = level.id >= 31 ? 0.5 : 1;
-  const pct = (v) => (100 * v) / max;
+  const mark = boardMark(step);
+  const pct = (v) => (100 * v) / max + '%';
   const marks = range(max * 2 + 1)
     .map((i) => {
       const n = i / 2;
-      return `<i style="left:${pct(n)}%" class="${i % 2 ? 'half' : n % 5 ? '' : 'long'}">${i % 2 || (max > 16 && n % 2) ? '' : '<b>' + n + '</b>'}</i>`;
+      return `<i style="left:${pct(n)}" class="${i % 2 ? 'half' : n % 5 ? '' : 'long'}">${i % 2 || (max > 16 && n % 2) ? '' : '<b>' + n + '</b>'}</i>`;
     })
     .join('');
+  const task = question || 'Cut a ' + length + ' cm ' + part + '.';
   stage.innerHTML =
-    label(
-      question || 'Cut a ' + length + ' cm ' + part + '.',
-      start ? 'Start at ' + start + ' cm.' : 'Start at zero.',
-    ) +
+    label(task, start ? 'Start at ' + start + ' cm.' : 'Start at zero.') +
     `
   <div class="measure-area">
-    <div class="work-ruler" role="slider" tabindex="0" aria-label="Pencil mark in centimeters" aria-valuemin="${start}" aria-valuemax="${max}">
-      <div class="stock plank" style="left:${pct(start)}%">
-        <div class="keep"></div>
-      </div>
+    <div class="work-ruler" role="slider" tabindex="0" aria-label="Pencil mark in centimeters" aria-valuemin="${start}" aria-valuemax="${max}" aria-keyshortcuts="Enter Space">
+      <div class="stock plank" style="left:${pct(start)}"></div>
       <div class="offcut plank" hidden></div>
-      <div class="ticks">${marks}</div>
-      <i class="goal-line" style="left:${pct(mark)}%"></i>
-      <div class="cut-line"><i class="kerf"></i>${art('pencil')}${art('saw', 'saw')}</div>
+      <div class="keep" style="left:${pct(start)}"><b></b></div>
+      <div class="ticks">${marks}<b class="reading"></b></div>
+      <i class="goal-line" style="left:${pct(mark)}"></i>
+      <div class="cut-line"><i class="graphite"></i><i class="kerf"></i>${art('pencil', 'pencil')}${art('saw', 'saw')}</div>
     </div>
   </div>
-  <div class="actions">${countChange('length', 'mark')}${action('work-saw', 'Saw', 'green')}</div>`;
-  const ruler = $('.work-ruler'),
-    line = $('.cut-line'),
-    saw = $('.cut-line .saw'),
-    btn = $('[data-action="work-saw"]');
-  let depth = 0;
-  function hint() {
-    return (
+  <div class="actions">${countChange('length', 'mark')}${action('work-saw', art('saw') + '<span>Saw</span>')}</div>`;
+  const ruler = $('.work-ruler', stage),
+    stock = $('.stock', ruler),
+    keep = $('.keep', ruler),
+    dimension = $('b', keep),
+    line = $('.cut-line', ruler),
+    spare = $('.offcut', ruler),
+    goal = $('.goal-line', ruler),
+    reading = $('.reading', ruler);
+  function draw(progress, slide, direction = 1) {
+    const width = w.value - start;
+    ruler.style.setProperty('--cursor', pct(w.value));
+    reading.textContent = w.value;
+    keep.style.width = pct(width);
+    keep.hidden = !width;
+    dimension.textContent = width + ' cm';
+    goal.hidden = w.strokes > 0 || (!hinted() && level.id > 7);
+    line.classList.toggle('cutting', w.strokes === 1);
+    line.classList.toggle('reverse', direction < 0);
+    line.classList.toggle('inward', w.value > max * 0.68);
+    line.style.setProperty('--mark', progress);
+    line.style.setProperty('--depth', w.depth);
+    line.style.setProperty('--slide', slide + 'px');
+    if (w.strokes < 2) return;
+    // The spare end drops off the bench. Keep the mark lined up with the ticks.
+    line.hidden = true;
+    spare.style.left = pct(mark);
+    spare.hidden = mark >= max;
+    stock.style.right = pct(max - mark);
+    burst(stock.getBoundingClientRect().right, middle(stock)[1], 18, dust);
+  }
+  return cutting(ctx, {
+    target: $('.measure-area', stage),
+    draw,
+    point(e) {
+      const r = ruler.getBoundingClientRect();
+      const scale = r.width / max;
+      return {
+        value: (e.clientX - r.left) / scale,
+        scale,
+        along: e.clientY,
+        span: stock.clientHeight * 0.75,
+        valid: true,
+      };
+    },
+    axis: () => [w.value > max * 0.68 ? -0.77 : 0.77, -0.64],
+    need: () => Math.max(280, 4.6 * stock.clientHeight),
+    guide(mode) {
+      const r = stock.getBoundingClientRect();
+      const [x, y] = middle(line);
+      if (mode === 'set') return [x, y, x + r.width * 0.27, y];
+      if (mode === 'mark') return [x, r.top, x, r.bottom];
+      const dx = w.value > max * 0.68 ? -24 : 24;
+      return [x - dx, y + 20, x + dx, y - 20];
+    },
+    read: () => task + ' Start at ' + start + ' cm.',
+    hint: () =>
       (reason ? reason + ' ' : '') +
       (start ? start + ' + ' + length + ' = ' + mark + '. ' : '') +
-      'Mark ' +
-      mark +
-      ' cm. Tap Saw, then rub back and forth.'
-    );
-  }
-  function update() {
-    ruler.style.setProperty('--cursor', pct(w.value) + '%');
-    ruler.setAttribute('aria-valuenow', w.value);
-    ruler.setAttribute(
-      'aria-valuetext',
-      w.value + ' cm, cut length ' + fraction(w.value - start) + ' cm',
-    );
-    $('.keep').style.width = (100 * (w.value - start)) / (max - start) + '%';
-    $('.goal-line').hidden = w.strokes > 0 || (!hinted() && level.id > 7);
-    $('#value-length').textContent = w.value + ' cm';
-    $('[data-action="work-length-minus"]').disabled = w.value <= start || w.strokes > 1;
-    $('[data-action="work-length-plus"]').disabled = w.value >= max || w.strokes > 1;
-    btn.textContent = w.strokes ? 'Saw more' : 'Saw';
-    line.classList.toggle('cutting', w.strokes === 1);
-    ruler.classList.toggle('sawing', w.strokes === 1);
-    line.style.setProperty('--depth', depth);
-    message(
-      w.strokes ? 'Saw it!' : 'Mark the ' + part + '.',
-      w.strokes
-        ? 'Rub back and forth on the wood to cut it.'
-        : start
-          ? 'Cut length is ' +
-            fraction(w.value - start) +
-            ' cm. Slide the pencil, then tap Saw.'
-          : 'Slide the pencil along the ruler. Then tap Saw.',
-    );
-  }
-  function deepen(amount, slide = 0) {
-    if (w.strokes !== 1) return;
-    depth = Math.min(1, depth + amount);
-    line.style.setProperty('--depth', depth);
-    saw.style.setProperty('--slide', slide + 'px');
-    if (depth < 0.995) return;
-    // The spare end drops off the bench.
-    const spare = $('.offcut', ruler);
-    spare.style.left = pct(mark) + '%';
-    spare.hidden = mark >= max;
-    $('.stock', ruler).style.right = 100 - pct(mark) + '%';
-    $('.keep').style.width = '100%';
-    w.strokes = 2;
-    fx('fit');
-    buzz(30);
-    burst(...middle(line), 18, ['#ffeba5', '#b77027', '#fff8de']);
-    update();
-    check(800);
-  }
-  function move(n) {
-    if (w.strokes >= 2) return;
-    n = clamp(Math.round(n / inc) * inc, start, max);
-    if (n === w.value) return;
-    w.strokes = depth = 0;
-    w.value = n;
-    fx();
-    buzz(4);
-    update();
-    if (!marking) save();
-  }
-  const blade = sawing({
-    need: () => Math.max(280, 4.6 * $('.stock', ruler).clientHeight),
-    axis: () => [0.77, -0.64],
-    cut: deepen,
+      'Mark ' + mark + ' cm. Draw across the wood or tap Saw.',
   });
-  const place = (e) => {
-    const b = ruler.getBoundingClientRect();
-    move(((e.clientX - b.left) / b.width) * max);
-  };
-  let marking = false;
-  follow($('.measure-area', stage), {
-    down(e) {
-      marking = !w.strokes;
-      if (marking) place(e);
-    },
-    move(e, dx, dy) {
-      if (marking) place(e);
-      else if (w.strokes === 1) blade.stroke(e, dx, dy);
-    },
-    up: () => marking && save(),
-  });
-  ruler.onkeydown = (e) => {
-    if (e.key.startsWith('Arrow')) {
-      e.preventDefault();
-      move(w.value + inc * (['ArrowRight', 'ArrowUp'].includes(e.key) ? 1 : -1));
-    } else if (e.key === 'Home') move(start);
-    else if (e.key === 'End') move(max);
-  };
-  update();
-  let stopCoach = coach(stage, 'drag', () => {
-    const r = ruler.getBoundingClientRect();
-    const [x] = middle(line);
-    return w.strokes ? null : [x, r.top + r.height * 0.3, x + r.width * 0.2, r.top + r.height * 0.3];
-  });
-  function showSawing() {
-    stopCoach();
-    stopCoach = coach(stage, 'rub', () => {
-      const [x, y] = middle(line);
-      return [x - 24, y + 20, x + 24, y - 20];
-    });
-  }
-  if (w.strokes === 1) showSawing();
-  return {
-    hint,
-    destroy: () => stopCoach(),
-    read: () =>
-      (question || 'Cut a ' + length + ' cm ' + part + '.') + ' Start at ' + start + ' cm.',
-    guide: update,
-    action(act) {
-      if (act === 'work-length-minus') move(w.value - inc);
-      if (act === 'work-length-plus') move(w.value + inc);
-      if (act !== 'work-saw') return;
-      if (w.value !== mark)
-        return miss(
-          'That piece is too ' + (w.value < mark ? 'short. Move right.' : 'long. Move left.'),
-        );
-      fx('saw');
-      if (w.strokes) return deepen(0.34);
-      w.strokes = 1;
-      burst(...middle(line), 8, ['#ffeba5', '#b77027', '#fff8de']);
-      update();
-      save();
-      showSawing();
-    },
-  };
 }
 
 const drillTime = 640; // Milliseconds of holding to go through the board.
@@ -450,7 +355,8 @@ export function drill({ stage, step, w, message, hinted, miss, check, save }) {
   };
 }
 
-export function angle({ stage, step, w, message, hinted, check, miss, save }) {
+export function angle(ctx) {
+  const { stage, step, w, hinted } = ctx;
   const { degrees, question, reason } = step;
   const spot = (a, r) => {
     const theta = (a * Math.PI) / 180;
@@ -468,161 +374,98 @@ export function angle({ stage, step, w, message, hinted, check, miss, save }) {
   stage.innerHTML =
     label(question || 'Cut at ' + degrees + '°.') +
     `
-    <div class="protractor" tabindex="0" role="slider" aria-valuemin="0" aria-valuemax="90" aria-label="Angle of cut">
+    <div class="protractor" tabindex="0" role="slider" aria-valuemin="0" aria-valuemax="90" aria-label="Angle of cut" aria-keyshortcuts="Enter Space">
     <svg viewBox="0 0 283 263" xmlns="http://www.w3.org/2000/svg">
       <defs><linearGradient id="metal" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff1c4"/><stop offset="1" stop-color="#cd9654"/></linearGradient></defs>
       <path d="M28 242V22Q28 9 49 9A217 217 0 0 1 266 226Q266 241 252 242Z" fill="#643d23" transform="translate(0,5)"/>
       <path d="M28 242V22Q28 9 49 9A217 217 0 0 1 266 226Q266 241 252 242Z" fill="url(#metal)" stroke="#784f2e" stroke-width="3"/>
       <path d="M50 20A206 206 0 0 1 256 226" fill="none" stroke="#fff7c2" stroke-width="4"/>
       ${ticks}
-      <g class="wedges"></g><path class="kerf-line" stroke="#3b1c0e" stroke-width="5" stroke-linecap="round"/>
-      <path class="angle-goal" d="M50 226L${xy(degrees, 210)}" stroke="#145948" stroke-width="7" stroke-dasharray="9 6"/>
+      <g class="wedges"></g>
+      <path class="angle-mark" stroke="#363432" stroke-width="3" stroke-linecap="round"/>
+      <path class="kerf-line" stroke="#3b1c0e" stroke-width="5" stroke-linecap="round"/>
+      <path class="angle-goal" d="M50 226L${xy(degrees, 142)}M${xy(degrees, 188)}L${xy(degrees, 210)}" stroke="#145948" stroke-width="7" stroke-dasharray="9 6"/>
       <g class="needle">
-       <rect x="43" y="40" width="14" height="186" fill="#922d20" rx="6" stroke="#812f13" stroke-width="2"/>
-       <path d="M50 16 37 43 50 39 63 43Z" fill="#ba3d28" stroke="#962d14" stroke-width="2"/>
-       <path d="M50 50v152" stroke="#efac80" stroke-width="3" stroke-linecap="round"/>
+       <rect x="43" y="84" width="14" height="142" fill="#922d20" rx="6" stroke="#812f13" stroke-width="2"/>
+       <path d="M50 16 38 39 50 35 62 39Z" fill="#ba3d28" stroke="#962d14" stroke-width="2"/>
+       <path d="M50 94v108" stroke="#efac80" stroke-width="3" stroke-linecap="round"/>
       </g>
       <circle r="18" cx="50" cy="226" fill="#fff4c1" stroke="#804b21" stroke-width="5"/>
       <circle r="9" cx="50" cy="226" fill="#795337"/>
+      <image class="angle-pencil" href="./assets/pencil.webp" width="86" height="86" x="-6" y="-83"/>
       <image class="blade" href="./assets/saw.webp" width="150" height="150" x="-61.5" y="-105"/>
     </svg></div>
-    <div class="actions">${countChange('angle', 'angle')}${action('work-cut', art('saw') + 'Cut', 'green')}</div>`;
-  const target = $('.protractor');
-  const btn = $('[data-action="work-cut"]');
+    <div class="actions">${countChange('angle', 'angle')}${action('work-cut', art('saw') + '<span>Cut</span>')}</div>`;
+  const target = $('.protractor', stage);
   const blade = $('.blade', stage);
   const slice = (a, b, shift = 0) => {
     const theta = ((a + b) * Math.PI) / 360;
     return `<path d="M50 226L${xy(a, 131)}A131 131 0 0 1 ${xy(b, 131)}Z" transform="translate(${shift * Math.sin(theta)},${-shift * Math.cos(theta)})" fill="#a46834" stroke="#e5b975" stroke-width="6"/>`;
   };
-  let depth = 0;
-  function cutTo(slide = 0) {
-    const theta = (w.value * Math.PI) / 180;
-    $('.kerf-line', stage).setAttribute(
-      'd',
-      depth && w.strokes < 2 ? `M${xy(w.value, 135)}L${xy(w.value, 135 - 131 * depth)}` : '',
-    );
-    // The teeth lie along the red pointer.
-    const [x, y] = spot(w.value, 92 + slide * 0.7);
-    blade.setAttribute(
-      'transform',
-      `translate(${x + 4 * Math.cos(theta)} ${y + 4 * Math.sin(theta)}) rotate(${w.value - 63})`,
-    );
+  const svg = $('svg', target),
+    needle = $('.needle', target),
+    pencil = $('.angle-pencil', target),
+    guideLine = $('.angle-goal', target),
+    graphite = $('.angle-mark', target),
+    kerf = $('.kerf-line', target),
+    wedges = $('.wedges', target);
+  wedges.innerHTML = slice(0, 90);
+  function draw(progress, slide) {
+    const a = w.value;
+    const theta = (a * Math.PI) / 180;
+    const r = 135 - progress * 115;
+    const [px, py] = spot(a, r);
+    const [x, y] = spot(a, 92 + slide * 0.7);
+    needle.setAttribute('transform', 'rotate(' + a + ' 50 226)');
+    needle.style.opacity = progress ? 0.22 : 1;
+    guideLine.style.opacity = !progress && (hinted() || (!question && degrees < 30)) ? 1 : 0;
+    pencil.style.display = progress && !w.strokes ? '' : 'none';
+    // Point the handle into the larger wedge so the line stays visible
+    // and the handle clears the edge of the guide all the way to the pin.
+    const tilt = a <= 45 ? a + 10 : a - 96;
+    pencil.setAttribute('transform', `translate(${px} ${py}) rotate(${tilt})`);
+    graphite.setAttribute('d', progress && w.strokes < 2 ? `M${xy(a, 135)}L${px} ${py}` : '');
+    blade.style.display = w.strokes === 1 ? '' : 'none';
+    blade.setAttribute('transform',
+      `translate(${x + 4 * Math.cos(theta)} ${y + 4 * Math.sin(theta)}) rotate(${a - 63})`);
+    kerf.setAttribute('d', w.depth && w.strokes < 2 ? `M${xy(a, 135)}L${xy(a, 135 - 131 * w.depth)}` : '');
+    if (w.strokes === 2) wedges.innerHTML = slice(0, a, 13) + slice(a, 90, 13);
   }
-  function update() {
-    const sawing = w.strokes === 1;
-    $('.wedges', stage).innerHTML =
-      w.strokes > 1 ? slice(0, w.value, 13) + slice(w.value, 90, 13) : slice(0, 90);
-    $('.needle').setAttribute('transform', 'rotate(' + w.value + ' 50 226)');
-    $('.needle').style.opacity = w.strokes ? 0.35 : 1;
-    $('.angle-goal').style.opacity =
-      !w.strokes && (hinted() || (!question && degrees < 30)) ? 1 : 0;
-    blade.style.display = sawing ? '' : 'none';
-    target.classList.toggle('sawing', sawing);
-    cutTo();
-    $('#value-angle').textContent = w.value + '°';
-    target.setAttribute('aria-valuenow', w.value);
-    $('[data-action="work-angle-minus"]').disabled = w.value === 0 || w.strokes > 1;
-    $('[data-action="work-angle-plus"]').disabled = w.value === 90 || w.strokes > 1;
-    btn.innerHTML = art('saw') + (w.strokes ? 'Cut more' : 'Cut');
-    message(
-      w.strokes ? 'Saw along the line!' : 'Set the cutting angle.',
-      w.strokes
-        ? 'Rub back and forth on the wood to cut it.'
-        : 'Turn the red pointer. Then tap Cut.',
-    );
-  }
-  function deepen(amount, slide = 0) {
-    if (w.strokes !== 1) return;
-    depth = Math.min(1, depth + amount);
-    cutTo(slide);
-    if (depth < 0.995) return;
-    w.strokes = 2;
-    fx('fit');
-    buzz(30);
-    update();
-    check(800);
-  }
-  function set(n) {
-    if (w.strokes > 1) return;
-    const v = clamp(Math.round(n / 5) * 5, 0, 90);
-    if (v !== w.value) {
-      w.value = v;
-      w.strokes = depth = 0;
-      fx();
-      buzz(4);
-      update();
-      if (!turning) save();
-    }
-  }
-  const strokes = sawing({
-    need: () => 1.5 * target.clientWidth,
-    axis: () => {
+  const onScreen = (a, r) => {
+    const m = svg.getScreenCTM();
+    const [x, y] = spot(a, r);
+    return [m.e + x * m.a, m.f + y * m.d];
+  };
+  return cutting(ctx, {
+    target,
+    draw,
+    point(e) {
+      const m = svg.getScreenCTM();
+      const unit = m.a;
+      const x = (e.clientX - m.e) / unit - 50;
+      const y = 226 - (e.clientY - m.f) / unit;
+      const r = Math.hypot(x, y);
+      return {
+        value: (Math.atan2(x, y) * 180) / Math.PI,
+        scale: r * unit * Math.PI / 180,
+        along: -r * unit,
+        span: Math.max(18, (r - 38) * unit),
+        valid: r > 32,
+      };
+    },
+    axis() {
       const theta = (w.value * Math.PI) / 180;
       return [Math.sin(theta), -Math.cos(theta)];
     },
-    cut: deepen,
-  });
-  function aim(e) {
-    const b = $('svg', target).getBoundingClientRect();
-    const x = ((e.clientX - b.left) * 283) / b.width - 50,
-      y = 226 - ((e.clientY - b.top) * 263) / b.height;
-    if (Math.hypot(x, y) > 32) set((Math.atan2(x, y) * 180) / Math.PI);
-  }
-  let turning = false;
-  follow(target, {
-    down(e) {
-      turning = !w.strokes;
-      if (turning) aim(e);
+    need: () => 1.5 * target.clientWidth,
+    guide(mode) {
+      if (mode === 'set') return [...onScreen(0, 150), ...onScreen(30, 150)];
+      if (mode === 'mark') return [...onScreen(w.value, 175), ...onScreen(w.value, 18)];
+      return [...onScreen(w.value, 50), ...onScreen(w.value, 115)];
     },
-    move(e, dx, dy) {
-      if (turning) aim(e);
-      else if (w.strokes === 1) strokes.stroke(e, dx, dy);
-    },
-    up() {
-      if (turning) save();
-      turning = false;
-    },
-  });
-  target.onkeydown = (e) => {
-    if (e.key.startsWith('Arrow'))
-      set(w.value + (['ArrowRight', 'ArrowDown'].includes(e.key) ? 5 : -5));
-  };
-  // Map a point in the drawing to the screen.
-  const onScreen = (a, r) => {
-    const b = $('svg', target).getBoundingClientRect();
-    const [x, y] = spot(a, r);
-    return [b.left + (x * b.width) / 283, b.top + (y * b.height) / 263];
-  };
-  update();
-  let stopCoach = coach(stage, 'drag', () =>
-    w.strokes ? null : [...onScreen(w.value, 150), ...onScreen(w.value + 30, 150)],
-  );
-  function showSawing() {
-    stopCoach();
-    stopCoach = coach(stage, 'rub', () => [...onScreen(w.value, 50), ...onScreen(w.value, 115)]);
-  }
-  if (w.strokes === 1) showSawing();
-  return {
-    destroy: () => stopCoach(),
     hint: () => reason || 'Point to ' + degrees + '°. Each short mark is 5°.',
     read: () => question || 'Cut at ' + degrees + '°.',
-    guide: update,
-    action(act) {
-      if (act === 'work-angle-minus') set(w.value - 5);
-      if (act === 'work-angle-plus') set(w.value + 5);
-      if (act !== 'work-cut') return;
-      if (w.value !== degrees)
-        return miss(
-          w.value < degrees ? 'Too small. Turn toward 90°.' : 'Too large. Turn toward 0°.',
-        );
-      fx('saw');
-      if (w.strokes) return deepen(0.34);
-      w.strokes = 1;
-      update();
-      save();
-      showSawing();
-    },
-  };
+  });
 }
 
 export function joint({ stage, step, w, message, miss, check, save, hinted }) {
@@ -965,175 +808,6 @@ export function brace({ step, w, stage, hinted, check, message, feedback, miss, 
         );
       }
       solid();
-    },
-  };
-}
-
-export function plan({ stage, w, step, hinted, message, save, feedback, miss, check }) {
-  const { stock, cuts, kerf } = step;
-  const names = 'ABCDE';
-  stage.innerHTML = `
-    ${label('Fit all the pieces.', kerf ? 'Allow ' + kerf + ' cm for the saw between pieces.' : 'Use the whole length of each board.')}
-    <div class="stock-list"></div>
-    <div class="cut-tray"></div>`;
-  let hintText;
-  function update() {
-    const solution = hinted() ? solvePlan(step, w.slots) : null;
-    const target = solution ? w.slots.findIndex((b) => b === -1) : -1;
-    hintText = solution
-      ? target < 0
-        ? 'All the boards fit!'
-        : 'Place ' + cuts[target] + ' cm on board ' + names[solution[target]] + '.'
-      : 'These pieces need another arrangement. Tap Undo to clear the boards.';
-    $('.stock-list').innerHTML = stock
-      .map((len, b) => {
-        const left = len - cost(step, w.slots, b);
-        const ids = w.slots.map((v, i) => (v === b ? i : -1)).filter((i) => i >= 0);
-        return `<div class="stock-line ${b === w.board ? 'active' : ''} ${target >= 0 && solution[target] === b ? 'show-board' : ''}">
-        <button aria-pressed="${b === w.board}" class="pick-stock" data-action="work-board" data-board="${b}"><b>${names[b]}</b> ${len} cm</button>
-        <div class="placed" style="--stock:${len};--kerf:${(kerf * 100) / len}%">
-          <button class="plank" data-action="work-board" data-board="${b}" aria-label="Choose board ${names[b]}"></button>
-          ${ids.map((i) => `<button data-action="work-return" data-cut="${i}" aria-label="Return ${cuts[i]} cm to tray" style="width:${(cuts[i] * 100) / len}%">${cuts[i]}</button>`).join('')}
-        </div>
-        <span class="leftover">${left > 0 ? left + ' left' : icon('check')}</span>
-      </div>`;
-      })
-      .join('');
-    $('.cut-tray').innerHTML =
-      button('work-unpack', 'Undo', 'undo') +
-      `<div class="available-cuts">${cuts.map((v, i) => `<button class="chunk ${i === target ? 'suggest' : ''}" aria-label="${v} cm" data-action="work-piece" data-cut="${i}" ${w.slots[i] !== -1 ? 'disabled' : ''}>${v}</button>`).join('')}</div>`;
-    message(
-      'Plan your cuts.',
-      'Drag each length onto a board. Drag it off again to try another spot.',
-    );
-  }
-  update();
-  const list = $('.stock-list', stage),
-    tray = $('.cut-tray', stage);
-  const room = (i, b) => {
-    const slots = [...w.slots];
-    slots[i] = b;
-    return cost(step, slots, b) <= stock[b];
-  };
-  // Put piece i on board b, or back in the tray when b is -1.
-  function put(i, b) {
-    const old = w.slots[i];
-    if (b < 0) {
-      w.slots[i] = -1;
-      if (old >= 0) w.board = old;
-      return fx();
-    }
-    if (!room(i, b)) {
-      miss('That piece will not fit. Try a shorter piece or a different board.');
-      return false;
-    }
-    w.slots[i] = w.board = b;
-    fx('fit');
-    buzz(15);
-    if (cost(step, w.slots, b) === stock[b]) {
-      const next = stock.findIndex((n, k) => n > cost(step, w.slots, k));
-      if (next >= 0) w.board = next;
-    }
-  }
-  function settle() {
-    update();
-    if (!solvePlan(step, w.slots))
-      feedback('No room for all of them yet. Tap a placed piece to try it on another board.');
-    save();
-    check();
-  }
-  const boardAt = (x, y) =>
-    $$('.stock-line', list).findIndex((el) => {
-      const r = el.getBoundingClientRect();
-      return x >= r.left && x <= r.right && y >= r.top - 6 && y <= r.bottom + 6;
-    });
-  let drag = null;
-  function clearDrag() {
-    drag?.ghost?.remove();
-    $$('.fits, .blocked', list).forEach((el) => el.classList.remove('fits', 'blocked'));
-    $('.lifted', stage)?.classList.remove('lifted');
-    drag = null;
-  }
-  const carry = {
-    down(e) {
-      const el = e.target.closest('[data-action="work-piece"], [data-action="work-return"]');
-      if (!el || el.disabled) return false;
-      drag = { el, i: +el.dataset.cut, x: e.clientX, y: e.clientY };
-    },
-    move(e) {
-      const { i, el } = drag;
-      if (!drag.ghost) {
-        if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 8) return;
-        drag.ghost = document.createElement('div');
-        drag.ghost.className = 'carried-cut';
-        drag.ghost.textContent = cuts[i];
-        $('#effects').append(drag.ghost);
-        el.classList.add('lifted');
-        fx();
-      }
-      const b = boardAt(e.clientX, e.clientY);
-      // Show the piece at the true scale of the board under it.
-      const row = $$('.placed', list)[b < 0 ? w.board : b];
-      drag.ghost.style.cssText = `left:${e.clientX}px;top:${e.clientY}px;width:${(row.clientWidth * cuts[i]) / stock[b < 0 ? w.board : b]}px;height:${row.clientHeight}px`;
-      if (b === drag.b) return;
-      drag.b = b;
-      $$('.stock-line', list).forEach((line, k) => {
-        line.classList.toggle('fits', k === b && room(i, b));
-        line.classList.toggle('blocked', k === b && !room(i, b));
-      });
-    },
-    up(e, released) {
-      const { i, ghost, b, el } = drag;
-      const tapped = !ghost && released;
-      clearDrag();
-      if (tapped) {
-        if (put(i, el.dataset.action === 'work-return' ? -1 : w.board) !== false) settle();
-      } else if (ghost && released) {
-        if (b >= 0 && b === w.slots[i]) return;
-        if (b < 0 && w.slots[i] < 0) return;
-        if (put(i, b ?? -1) !== false) settle();
-      }
-    },
-  };
-  follow(tray, carry);
-  follow(list, carry);
-  const stopCoach = coach(stage, 'drag', () => {
-    const el = $('.chunk:not(:disabled)', tray);
-    return el && [...middle(el), ...middle($('.placed', list))];
-  });
-  return {
-    destroy() {
-      stopCoach();
-      clearDrag();
-    },
-    guide: update,
-    hint: () => hintText,
-    read: () =>
-      'Fit all the pieces. ' +
-      (kerf
-        ? 'Allow ' + kerf + ' cm for the saw between pieces.'
-        : 'Use the whole length of each board.'),
-    action(act, el, e) {
-      const i = +el.dataset.cut;
-      if (act === 'work-board') {
-        w.board = +el.dataset.board;
-        fx();
-      } else if (act === 'work-unpack') {
-        w.slots.fill(-1);
-        w.board = 0;
-        fx();
-      } else if (e.detail) {
-        return; // Fingers and mice carry the pieces above.
-      } else if (act === 'work-return') put(i, -1);
-      else if (act === 'work-piece') {
-        if (w.slots[i] !== -1 || put(i, w.board) === false) return;
-      } else return;
-      settle();
-      if (e.detail === 0) {
-        const preferred =
-          act === 'work-board' ? '.chunk:not(:disabled)' : '[data-board="' + w.board + '"]';
-        $(preferred, stage)?.focus();
-      }
     },
   };
 }

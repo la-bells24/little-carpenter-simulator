@@ -83,7 +83,7 @@ async function player(mode, viewport) {
   const snap = (name) =>
     shots && p.screenshot({ path: `${shots}/${viewport.width}-${mode}-${name}.png` });
   await p.goto(url);
-  return { p, down, to, up, press, el, box, mid, draft, open, done, solved, snap, errors, context };
+  return { p, touch, down, to, up, press, el, box, mid, draft, open, done, solved, snap, errors, context };
 }
 
 async function rub(g, from, to, times) {
@@ -208,6 +208,154 @@ const plays = {
     await g.snap('angle-cut');
     await g.up();
     await g.solved(16, 'angle');
+  },
+  async trace(g) {
+    // Measure from a non-zero tick in half centimeters. A short stroke
+    // is just a try. A full one seats the saw without the Saw button.
+    const s = await g.open(31, 'measure');
+    const b = await g.box('.work-ruler');
+    const x = b.x + (b.width * boardMark(s)) / s.max;
+    const y = b.y + 2;
+    const h = b.height * 0.6;
+    await g.down(b.x + b.width * s.start / s.max, y);
+    await g.to(x, y);
+    assert.equal(await g.p.locator('.keep b').textContent(), '13.5 cm');
+    assert.equal(await g.p.locator('.reading').textContent(), '15.5');
+    await g.to(x + 1, y + h * 0.4, 4);
+    const line = await g.box('.graphite');
+    assert.ok(line.height > 0 && line.height < h, 'The line grows with the pencil');
+    await g.snap('drawing');
+    await g.up();
+    assert.equal((await g.draft(31)).work.strokes, 0);
+    // Tap an adjacent mark, then come back. When the finger starts drawing
+    // slightly off the line, it mustn't move a half-centimeter tick.
+    for (const mark of [15, 15.5]) {
+      await g.down(b.x + b.width * mark / s.max, y + h);
+      await g.up();
+      assert.equal((await g.draft(31)).work.value, mark);
+    }
+    await g.down(x + 6, y + h);
+    await g.to(x + 6, y + h - 12, 6);
+    await g.to(x + 2, y, 7);
+    await g.up();
+    assert.equal((await g.draft(31)).work.strokes, 1);
+    await g.snap('marked');
+    const saw = await g.mid('.cut-line .saw');
+    await g.down(...saw);
+    await g.to(saw[0] - 28, saw[1] - 20, 4);
+    const percent = await g.p.locator('.cut-progress').evaluate(
+      el => parseFloat(el.style.getPropertyValue('--cut-progress')));
+    assert.ok(percent > 0 && percent < 50, 'The meter moves with the blade');
+    // Interrupt a cut before the mouse button comes up.
+    if (!g.touch) {
+      await g.p.reload();
+      await g.p.waitForSelector('.work-ruler.sawing');
+    }
+    await g.up();
+    const draft = await g.draft(31);
+    assert.ok(draft.work.depth > 0 && draft.work.depth < 0.5);
+    assert.equal(Math.round(100 * draft.work.depth), percent);
+    await g.p.reload();
+    await g.p.waitForSelector('.work-ruler.sawing');
+    assert.deepEqual(await g.draft(31), draft);
+    assert.ok((await g.box('.kerf')).height > 0);
+    for (let i = 0; i < 3 && !(await g.done(31, 'measure')); i++) {
+      await g.down(...(await g.mid('.cut-line .saw')));
+      await g.up();
+    }
+    await g.solved(31, 'measure');
+
+    // One continuous slide, turn and pull, with the handle under the finger.
+    await g.open(5, 'measure');
+    const [px, py] = await g.mid('.pencil');
+    const stock = await g.box('.stock');
+    await g.down(px, py);
+    await g.to(px + stock.width / 2, py);
+    await g.to(px + stock.width / 2, py + stock.height);
+    await g.up();
+    assert.equal((await g.draft(5)).work.strokes, 1);
+    assert.equal((await g.draft(5)).misses, 0);
+  },
+  async radial(g) {
+    const s = await g.open(16, 'angle');
+    const b = await g.box('.protractor svg');
+    function point(deg, r) {
+      const a = deg * Math.PI / 180;
+      return [b.x + b.width * (50 + r * Math.sin(a)) / 283,
+        b.y + b.height * (226 - r * Math.cos(a)) / 263];
+    }
+    await g.down(...point(0, 183));
+    await g.to(...point(s.degrees, 183));
+    await g.to(...point(s.degrees, 102));
+    await g.snap('angle-drawing');
+    assert.ok(await g.p.locator('.angle-pencil').isVisible());
+    await g.to(...point(s.degrees, 24));
+    await g.up();
+    assert.equal((await g.draft(16)).work.strokes, 1);
+    await g.down(...point(s.degrees, 66));
+    await g.to(...point(s.degrees, 126));
+    await g.up();
+    const draft = await g.draft(16);
+    assert.ok(draft.work.depth > 0 && draft.work.depth < 1);
+    await g.p.reload();
+    await g.p.waitForSelector('.protractor.sawing');
+    assert.deepEqual(await g.draft(16), draft);
+    for (let i = 0; i < 3 && !(await g.done(16, 'angle')); i++) await g.press('work-cut');
+    await g.solved(16, 'angle');
+  },
+  async arrange(g) {
+    await g.open(50, 'plan');
+    const order = () => g.p.locator('.stock-line').first().locator('[data-cut]:visible').evaluateAll(
+      (parts) => parts.map(p => +p.dataset.cut));
+    const piece = (i) => g.el('work-piece', '[data-cut="' + i + '"]');
+    const from = (i) => g.el('work-return', '[data-cut="' + i + '"]');
+    const spot = async (cm) => {
+      const row = await g.box('.placed');
+      return [row.x + row.width * cm / 25, row.y + row.height / 2];
+    };
+    // Place 12, then 8, then slide the 8 to the front of the same board.
+    await g.press('work-piece', '[data-cut="5"]');
+    await g.down(...(await g.mid(piece(3))));
+    await g.to(...(await spot(20)));
+    assert.deepEqual(await order(), [5, 3]);
+    assert.equal(await g.p.locator('.fits .leftover').textContent(), '4 left');
+    assert.equal((await g.draft(50)).work.slots[3], -1);
+    await g.up();
+    await g.down(...(await g.mid(from(3))));
+    await g.to(...(await spot(3)));
+    await g.up();
+    assert.deepEqual(await order(), [3, 5]);
+    const moved = await g.draft(50);
+    await g.down(...(await g.mid(piece(7))));
+    await g.to(...(await spot(10)));
+    assert.ok(await g.p.locator('.fits .i-check').isVisible());
+    assert.equal(await g.p.locator('.saw-gap:visible').count(), 2);
+    assert.deepEqual(await order(), [3, 7, 5]);
+    await g.snap('plan-insert');
+    await g.up();
+    assert.deepEqual(await order(), [3, 7, 5]);
+    await g.press('work-unpack');
+    assert.deepEqual(await order(), [3, 5]);
+    await g.p.reload();
+    await g.p.waitForSelector('.job-plan');
+    await g.press('work-repack');
+    assert.deepEqual(await order(), [3, 7, 5]);
+    await g.press('work-unpack');
+    await g.down(...(await g.mid(piece(2))));
+    await g.to(...(await spot(23)));
+    assert.equal(await g.p.locator('.blocked .leftover').textContent(), '2 over');
+    await g.snap('plan-over');
+    await g.to(...(await g.mid(piece(2))));
+    await g.up();
+    assert.deepEqual((await g.draft(50)).work.slots, moved.work.slots);
+    assert.equal((await g.draft(50)).misses, 0);
+    await g.down(...(await g.mid(from(5))));
+    await g.to(...(await g.mid(piece(2))));
+    await g.up();
+    assert.deepEqual(await order(), [3]);
+    assert.ok(await g.el('work-repack').isDisabled());
+    await g.press('work-unpack');
+    assert.deepEqual(await order(), [3, 5]);
   },
   async drill(g) {
     const s = await g.open(11, 'drill');
@@ -362,7 +510,7 @@ try {
         try {
           await play(g);
         } catch (e) {
-          failed.push(type + ': ' + e.stack.split('\n').slice(0, 6).join('\n'));
+          failed.push(type + ': ' + e.stack.split('\n').slice(0, 16).join('\n'));
           await g.snap('FAILED-' + type);
           await g.up().catch(() => {});
         }

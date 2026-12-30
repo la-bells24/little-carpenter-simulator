@@ -2634,10 +2634,53 @@ input:not([type]) {
   border-radius: 0.26em;
   overflow: hidden;
 }
+/* The wood between the start and the pencil is the part the player will keep. */
 .keep {
-  background: #348e7659;
-  height: 100%;
-  border-right: 2px solid #1e664b99;
+  position: absolute;
+  top: 0;
+  height: 60%;
+  background: #348e763b;
+  border-left: 3px solid #176a5c;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3em;
+  container-type: inline-size;
+  color: #103d31;
+  pointer-events: none;
+}
+.keep::before,
+.keep::after {
+  content: '';
+  flex: 1;
+  height: 0.57em;
+  background: currentColor;
+  clip-path: polygon(0 50%, 0.45em 0, 0.45em 40%, 100% 40%, 100% 60%, 0.45em 60%, 0.45em 100%);
+}
+.keep::after {
+  scale: -1 1;
+}
+.keep b {
+  flex: none;
+  white-space: nowrap;
+  font-size: clamp(13px, 2.45vmin, 30px);
+  background: var(--paper);
+  padding: 0.15em 0.4em;
+  box-shadow: 0 2px 3px #55371d47;
+  border-radius: 0.34em;
+}
+@container (width < 100px) {
+  .keep b {
+    font-size: 13px;
+    padding-inline: 0.17em;
+  }
+}
+@container (width < 66px) {
+  .keep b {
+    position: absolute;
+    left: calc(100% + 0.55em);
+    bottom: 5%;
+  }
 }
 .ticks {
   position: absolute;
@@ -2685,15 +2728,44 @@ input:not([type]) {
   font-size: min(1em, 2.89vw);
   transform: translateX(-50%);
 }
+.ticks .reading {
+  left: var(--cursor);
+  top: 100%;
+  margin-top: 0.46em;
+  padding: 0.08em 0.48em;
+  background: #852b18;
+  color: var(--ivory);
+  border-radius: 0.32em;
+  font-size: clamp(14px, 2.36vmin, 27px);
+  box-shadow: var(--lift);
+}
+.reading::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 96%;
+  translate: -50% 0;
+  border: 0.37em solid transparent;
+  border-bottom-color: #852b18;
+}
 .cut-line,
 .goal-line {
   position: absolute;
   left: var(--cursor);
-  height: 61%;
+  height: 60%;
   top: 0;
-  border-left: 0.24em dashed #e02d10;
-  translate: -50% 0;
+  width: 0;
   filter: drop-shadow(0 1px 1px #ffffae);
+}
+.cut-line::before,
+.goal-line {
+  border-left: 0.22em dashed #b7331f;
+  translate: -50% 0;
+}
+.cut-line::before {
+  content: '';
+  position: absolute;
+  height: 100%;
 }
 .goal-line {
   border-color: #006d72;
@@ -2702,32 +2774,53 @@ input:not([type]) {
 .cut-line img {
   height: clamp(48px, 13dvh, 180px);
   position: absolute;
-  bottom: 78%;
-  left: -0.84em;
-  pointer-events: none;
-}
-.cut-line img {
   max-width: none;
 }
+.cut-line .pencil {
+  top: calc(var(--mark) * 100%);
+  transform-origin: 7% 97%;
+  translate: -7% -97%;
+  cursor: grab;
+  clip-path: polygon(0 80%, 80% 0, 100% 0, 100% 20%, 20% 100%, 0 100%);
+}
+.cut-line.reverse .pencil {
+  top: calc(100% - var(--mark) * 100%);
+}
+.cut-line.inward img {
+  scale: -1 1;
+}
+.cut-line .pencil:active {
+  cursor: grabbing;
+}
 .cut-line .saw,
-.cut-line.cutting img:first-child {
+.cut-line.cutting .pencil {
   display: none;
 }
 .cut-line.cutting .saw {
   display: block;
-  bottom: -9%;
   height: clamp(85px, 21dvh, 237px);
-  left: -0.57em;
-  transform: translate(
-    calc(var(--slide, 0px) * 0.77),
-    calc(var(--slide, 0px) * -0.64 + var(--depth) * 14%)
-  );
+  transform-origin: 27% 78%;
+  top: calc((0.21 + var(--depth) * 0.75) * 100%);
+  translate: -27% -78%;
+  transform: translate(calc(var(--slide) * 0.77), calc(var(--slide) * -0.64));
 }
+.graphite,
 .kerf {
   position: absolute;
   top: 0;
-  left: -0.24em;
-  width: 0.3em;
+  translate: -50% 0;
+}
+.graphite {
+  width: 3px;
+  background: #3d3932;
+  height: calc(var(--mark) * 100%);
+}
+.reverse .graphite {
+  top: auto;
+  bottom: 0;
+}
+.kerf {
+  width: 0.34em;
   height: calc(var(--depth, 0) * 100%);
   background: linear-gradient(90deg, #2c1409, #6c3a1b);
   border-radius: 0 0 0.15em 0.15em;
@@ -2755,6 +2848,33 @@ input:not([type]) {
 }
 .sawing {
   cursor: grab;
+}
+.sawing:active {
+  cursor: grabbing;
+}
+.cut-progress {
+  position: relative;
+}
+.cut-progress::after {
+  content: '';
+  position: absolute;
+  inset: auto 0.42em 0.16em;
+  height: 0.22em;
+  border-radius: 1em;
+  background: linear-gradient(90deg, var(--teal) var(--cut-progress), #d9b98c 0);
+}
+@media (max-width: 380px) {
+  .job-measure .actions,
+  .job-angle .actions {
+    gap: 0.64em;
+  }
+  .station :is([data-action='work-saw'], [data-action='work-cut']) {
+    padding-inline: 0.61em;
+    white-space: nowrap;
+  }
+  .station :is([data-action='work-saw'], [data-action='work-cut']) img {
+    display: none;
+  }
 }
 .wedges path {
   stroke-linejoin: round;
@@ -3090,31 +3210,71 @@ input:not([type]) {
 .active .pick-stock b {
   background: var(--teal);
 }
+/* Match lengths across boards, including the waste between two cuts. */
+.rack {
+  flex: 1;
+  min-width: 0;
+}
 .placed {
   position: relative;
-  display: flex;
-  gap: var(--kerf);
-  flex: 1;
   height: clamp(38px, 5.87dvh, 84px);
 }
-.placed button.plank {
+.placed .plank {
   position: absolute;
   inset: 0;
-  box-shadow:
-    inset 0 2px #ffeccc,
-    0 2px #7e340b;
+  box-shadow: inset 0 2px #ffeccc, 0 2px #7e340b;
 }
-.placed button:not(.plank) {
+.placed .plank::after {
+  position: absolute;
+  content: '';
+  inset: auto -1px -1px;
+  height: 21%;
+  background: linear-gradient(90deg, #683614a1 1px, transparent 1px) 0 0 / calc(100% / var(--stock)) 100%;
+}
+.cut-parts > * {
+  position: absolute;
+  top: 0;
+  height: 100%;
+}
+.cut-parts button {
   background: linear-gradient(#397965, #165041);
   color: white;
   border: 1.5px solid #075560;
-  border-radius: 0.38em;
+  border-radius: 0.34em;
   box-shadow: inset 0 2px #fff7;
-  z-index: 1;
-  font-weight: 650;
+  font-weight: 800;
+  cursor: grab;
 }
-.placed button:not(.plank):nth-child(odd) {
+.cut-parts .blue-cut {
   background: linear-gradient(#426079, #1f364c);
+}
+.cut-parts .saw-gap {
+  background: repeating-linear-gradient(135deg, #784221 0 2px, #ffd58f 2px 5px);
+  pointer-events: none;
+}
+.cut-parts .landing {
+  color: #123528;
+  background: linear-gradient(#ffeab4ad, #fec0718c);
+  border: 2px dashed #105b45;
+  box-shadow: inset 0 0 0 2px #fff3cdd9, 0 2px 4px #431c096b;
+  translate: 0 -0.22em;
+}
+.no-room {
+  right: 0;
+  background: repeating-linear-gradient(135deg, #b9432d78 0 3px, #ffc3a491 3px 7px);
+  border: 2px dashed #9b2819;
+  border-radius: 0.24em;
+  pointer-events: none;
+}
+.blocked .leftover {
+  color: #8a2217;
+}
+.carried-cut.above {
+  translate: -50% -126%;
+}
+.carried-cut.over {
+  background: linear-gradient(#b1432d, #7c2213);
+  border-color: #732f0a;
 }
 .leftover {
   width: 3.8em;
@@ -3216,7 +3376,7 @@ input:not([type]) {
     height: 10dvh;
   }
   .measure-area {
-    padding: 9.5dvh 0 4dvh;
+    padding: 9.5dvh 0 max(4dvh, 34px);
     margin-bottom: 1dvh;
     width: 81vw;
   }
@@ -3424,6 +3584,7 @@ input:not([type]) {
     gap: 0.4em;
   }
   .job-plan .cut-tray {
+    gap: 0.6em;
     margin-top: 2.99dvh;
   }
   .job-plan .available-cuts {
@@ -3478,8 +3639,18 @@ input:not([type]) {
     grid-template-columns: repeat(4, 1fr);
     gap: 1.32dvh;
   }
-  .cut-tray .disc {
-    order: 2;
+  .job-plan .cut-tray {
+    grid-template-columns: 1fr 1fr;
+  }
+  .job-plan .available-cuts {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+  .job-plan .cut-tray .disc:first-child {
+    justify-self: end;
+  }
+  .job-plan .cut-tray .disc:last-child {
+    justify-self: start;
   }
   .job-plan .chunk {
     width: 8.21dvh;
@@ -3515,7 +3686,7 @@ input:not([type]) {
     height: 15.84dvh;
   }
   .job-measure .measure-area {
-    padding-bottom: 4.52dvh;
+    padding-bottom: max(8dvh, 33px);
   }
   .target:has(span:not(:empty)) {
     width: clamp(31px, 8.2dvh, 44px);
