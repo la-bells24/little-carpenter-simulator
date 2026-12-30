@@ -1,8 +1,8 @@
-import { $, $$, action, button, art, clamp, burst } from './ui.js';
+import { $, $$, action, button, art, clamp, burst, icon } from './ui.js';
 import { fx, scrape } from './audio.js';
 import { cutting } from './cutting.js';
 import { sanding } from './sanding.js';
-import { holes, boardMark, braceDirection, braceOK } from './puzzles.js';
+import { holes, boardMark } from './puzzles.js';
 import { hand, follow, boardTool, coach, shavings, middle, buzz } from './hands.js';
 
 const range = (n) => Array.from({ length: n }, (_, i) => i);
@@ -555,39 +555,62 @@ export function joint({ stage, step, w, message, miss, check, save, hinted }) {
   const control = (name, label) =>
     `<div class="adjust"><span>${label}</span>${countChange(name, label)}</div>`;
   stage.innerHTML = `<div class="joinery">
-    <div class="tenon plank"><div class="tongue"><i class="grip"></i></div></div>
+    <div class="tenon plank">
+      <div class="tongue" tabindex="0" role="slider" aria-orientation="vertical"
+        aria-label="Tab position from top" aria-valuemin="0" aria-keyshortcuts="ArrowUp ArrowDown ArrowRight Enter Space Home End"></div>
+      <div class="grip" tabindex="0" role="slider" aria-orientation="vertical"
+        aria-label="Tab width" aria-valuemin="1" aria-keyshortcuts="ArrowUp ArrowDown ArrowRight Enter Space Home End"></div>
+    </div>
     <div class="join-grid">${marks}</div>
-    <div class="mortise plank"><div class="slot" style="top:${(100 * pos) / size}%;height:${(100 * width) / size}%"></div></div>
+    <div class="mortise plank"><div class="slot" style="top:${(100 * pos) / size}%;height:${(100 * width) / size}%">${icon('check')}</div></div>
   </div>
   <div class="joint-steps actions">${control('pos', 'From top')}${control('width', 'Width')}${action('work-join', 'Join', 'green')}</div>`;
   const joint = $('.joinery', stage),
-    tenon = $('.tenon', stage);
+    tenon = $('.tenon', stage),
+    tab = $('.tongue', joint),
+    grip = $('.grip', joint),
+    ticks = $$('.join-grid b', joint);
+  const aligned = () => w.pos === pos && w.width === width;
+  const slot = 'The slot runs from mark ' + pos + ' to mark ' + (pos + width) + '.';
+  let drag;
   // Where the tab touches the other board, and where it is all the way in.
   const touch = 0.46,
     home = 0.79;
   function update() {
-    $('.tongue').style.cssText = `top:${(100 * w.pos) / size}%;height:${(100 * w.width) / size}%`;
+    tab.style.top = (100 * w.pos) / size + '%';
+    tab.style.height = (100 * w.width) / size + '%';
+    tenon.style.setProperty('--tab-end', (100 * (w.pos + w.width)) / size + '%');
+    ticks.forEach((tick, i) => tick.classList.toggle('edge', i === w.pos || i === w.pos + w.width));
     for (const key of ['width', 'pos']) {
+      const handle = key === 'pos' ? tab : grip;
+      handle.setAttribute('aria-valuenow', w[key]);
+      handle.setAttribute('aria-valuemax', size - (key === 'pos' ? w.width : w.pos));
+      handle.setAttribute('aria-description', slot + ' Up and Down adjust. Right joins.');
       $('#value-' + key).textContent = w[key];
       $('[data-action="work-' + key + '-minus"]').disabled = w[key] === (key === 'pos' ? 0 : 1);
       $('[data-action="work-' + key + '-plus"]').disabled = w.pos + w.width >= size;
     }
     joint.classList.toggle('guided', hinted());
+    joint.classList.toggle('aligned', aligned());
+    const focused = $('.tenon [role="slider"]:focus-visible', joint);
     message(
       'Fit the wooden tab.',
-      'Slide the tab up or down. Pull its lower edge to size it. Then push it in.',
+      aligned() ? 'It fits! Push right or press Join.' :
+        focused && !drag ? 'Up and Down adjust. Tab switches handles. Right joins.' :
+        'Slide the tab. Pull the green grip to size it. Push right to join.',
     );
   }
   function set(field, n) {
-    n =
-      field === 'pos' ? clamp(n, 0, size - w.width) : clamp(n, 1, size - w.pos);
+    n = field === 'pos' ? clamp(n, 0, size - w.width) : clamp(n, 1, size - w.pos);
     if (n === w[field]) return;
     w[field] = n;
     fx();
-    buzz(5);
+    buzz(aligned() ? 15 : 5);
     update();
+    save();
   }
   function join() {
+    if (joint.classList.contains('joined')) return;
     if (w.pos !== pos) {
       miss('Move the tab ' + (w.pos < pos ? 'down.' : 'up.'));
       return false;
@@ -604,289 +627,117 @@ export function joint({ stage, step, w, message, miss, check, save, hinted }) {
     check();
     return true;
   }
-  let drag = null;
   const push = (x) => (tenon.style.transform = x ? `translateX(${100 * x}%)` : '');
-  follow(joint, {
+  function move(e) {
+    if (!drag) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (!drag.mode && Math.hypot(dx, dy) > 6) drag.mode = dx > Math.abs(dy) ? 'push' : 'pos';
+    if (!drag.mode) return;
+    if (drag.mode !== 'push' && aligned()) {
+      // On a short screen a mark can be just ten pixels tall. Once the
+      // player turns right, keep the fit through a little vertical drift.
+      const across = e.clientX - drag.still;
+      const drift = dy - (w[drag.mode] - drag.from) * drag.unit;
+      if (across > 9 && across > Math.abs(drift)) drag.mode = 'push';
+    }
+    if (drag.mode !== 'push') {
+      const before = w[drag.mode];
+      set(drag.mode, drag.from + Math.round(dy / drag.unit));
+      if (w[drag.mode] !== before) drag.still = e.clientX;
+      // Turn a slide or a resize into a push without lifting the finger.
+      if (e.clientX - drag.still < 24 || (drag.mode === 'width' && !aligned())) return;
+      drag.mode = 'push';
+    }
+    const travel = clamp((e.clientX - drag.still) / tenon.clientWidth, 0, home);
+    if (travel < touch || aligned()) {
+      push(travel);
+      if (travel <= home - 0.06) return;
+    } else {
+      joint.classList.add('bump');
+      fx('hammer');
+      buzz(35);
+      push(0);
+    }
+    drag = null;
+    joint.classList.remove('dragging');
+    join();
+  }
+  const reset = follow(joint, {
     down(e) {
       if (joint.classList.contains('joined')) return false;
-      const t = $('.tongue').getBoundingClientRect();
-      const grip = e.target.closest('.grip');
+      const t = tab.getBoundingClientRect();
+      // The grip sits on the board so even the smallest tab has a free
+      // center to slide. Its bottom edge is still a shortcut to resize.
+      const resize = e.target === grip || (e.target === tab &&
+        e.clientY >= t.bottom - Math.min(12, t.height * 0.25));
       // The whole board can be pushed. The tab itself also slides.
-      if (!grip && e.clientX > t.right + 30) return false;
+      if (e.clientX > t.right + 12) return false;
       drag = {
         x: e.clientX,
         y: e.clientY,
-        from: grip ? w.width : w.pos,
-        mode: grip ? 'width' : '',
+        unit: joint.clientHeight / size,
+        from: resize ? w.width : w.pos,
+        mode: resize ? 'width' : '',
         still: e.clientX,
       };
       joint.classList.add('dragging');
     },
-    move(e) {
-      if (!drag) return;
-      const dx = e.clientX - drag.x,
-        dy = e.clientY - drag.y;
-      if (!drag.mode && Math.hypot(dx, dy) > 7) drag.mode = dx > Math.abs(dy) ? 'push' : 'pos';
-      if (drag.mode === 'push') {
-        const travel = clamp((e.clientX - drag.still) / tenon.clientWidth, 0, home);
-        if (travel < touch || (w.pos === pos && w.width === width)) {
-          push(travel);
-          if (travel > home - 0.06) {
-            drag = null;
-            joint.classList.remove('dragging');
-            join();
-          }
-          return;
-        }
-        // Bump into the other board and spring back.
-        drag = null;
-        joint.classList.remove('dragging');
-        joint.classList.add('bump');
-        fx('hammer');
-        buzz(35);
-        push(0);
-        join();
-        return;
-      }
-      if (!drag.mode) return;
-      const before = w[drag.mode];
-      set(drag.mode, drag.from + Math.round((dy * size) / joint.clientHeight));
-      if (w[drag.mode] !== before) drag.still = e.clientX;
-      // Turn a slide into a push without lifting the finger.
-      if (drag.mode === 'pos' && e.clientX - drag.still > 34) {
-        drag.mode = 'push';
-        drag.still = e.clientX;
-      }
+    move,
+    up(e, released) {
+      if (released) move(e);
+      cancel();
     },
-    up() {
-      joint.classList.remove('dragging', 'bump');
-      if (drag) push(0);
-      drag = null;
-      save();
-    },
+  });
+  function cancel() {
+    reset();
+    joint.classList.remove('dragging', 'bump');
+    if (drag) push(0);
+    drag = null;
+  }
+  joint.addEventListener('lostpointercapture', (e) => {
+    if (e.target === joint) cancel();
+  });
+  for (const type of ['blur', 'pagehide', 'resize']) addEventListener(type, cancel);
+  joint.addEventListener('keydown', (e) => {
+    if (drag || e.altKey || e.metaKey || e.ctrlKey || joint.classList.contains('joined')) return;
+    const field = e.target === grip ? 'width' : 'pos';
+    if (['Enter', 'ArrowRight', ' '].includes(e.key)) {
+      e.preventDefault();
+      if (!e.repeat) join();
+      return;
+    }
+    const delta = { ArrowUp: -1, ArrowDown: 1, Home: -size, End: size }[e.key];
+    if (!delta) return;
+    e.preventDefault();
+    set(field, w[field] + delta);
+  });
+  joint.addEventListener('focusin', () => {
+    if (!drag && !joint.classList.contains('joined')) update();
   });
   update();
   const stopCoach = coach(stage, 'drag', () => {
-    const [x, y] = middle($('.tongue'));
-    return [x, y, x, y + joint.clientHeight / 4];
+    const resize = !aligned() && (w.pos === pos || pos + w.width > size);
+    const [x, y] = middle(resize ? grip : tab);
+    if (aligned()) return [x, y, x + tenon.clientWidth * home, y];
+    const delta = resize ? width - w.width : pos - w.pos;
+    return [x, y, x, y + clamp(delta / size, -0.25, 0.25) * joint.clientHeight];
   });
   return {
-    destroy: stopCoach,
+    destroy() {
+      stopCoach();
+      reset();
+      for (const type of ['blur', 'pagehide', 'resize']) removeEventListener(type, cancel);
+    },
+    read: () => slot,
     hint: () =>
       'Set From top to ' + pos + ' and Width to ' + width + '. The tab will fill the slot.',
     guide: update,
     action(act) {
+      if (drag) return;
       if (act === 'work-join') return void join();
       const [, field, direction] = act.split('-');
       if (!['pos', 'width'].includes(field)) return;
       set(field, w[field] + (direction === 'plus' ? 1 : -1));
-      save();
-    },
-  };
-}
-
-export function brace({ step, w, stage, hinted, check, message, feedback, miss, save }) {
-  const { bays, direction } = step;
-  const n = bays + 1,
-    high = (i) => i < n,
-    idx = (i) => i % n;
-  const pairs = (i, dir) => (dir === 'up' ? [n + i, i + 1] : [i, i + 1 + n]);
-  function need() {
-    const i = w.bars.findIndex((v, k) => !v || (direction && v !== braceDirection(step, k)));
-    return i < 0 ? [] : pairs(i, braceDirection(step, i) || 'up');
-  }
-  const target = range(bays).map((i) => braceDirection(step, i));
-  const title = direction
-    ? `<span role="img" aria-label="Brace pattern, ${target.join(', ')}" class="pattern">${target.map((v) => `<i class="${v}"></i>`).join('')}</span>`
-    : 'Make triangles';
-  stage.innerHTML =
-    label(
-      title,
-      direction ? 'Copy this pattern from left to right.' : 'A diagonal makes each space stronger.',
-    ) +
-    `
-    <div class="frame" style="--bays:${bays}">
-      <div class="crosspieces"></div><div class="crosspieces loose"></div>
-      ${range(n)
-        .map((i) => `<span class="post plank" style="left:${(100 * i) / bays}%"></span>`)
-        .join('')}
-      <div class="rail plank"></div><div class="rail lower plank"></div>
-      ${range(2 * n)
-        .map(
-          (i) =>
-            `<button class="bolt" style="left:${(100 * idx(i)) / bays}%;top:${high(i) ? 0 : 100}%" data-action="work-bolt" data-bolt="${i}" aria-label="${high(i) ? 'Top' : 'Bottom'} peg ${idx(i) + 1}"></button>`,
-        )
-        .join('')}
-    </div>
-    <div class="actions">${button('work-unbrace', 'Clear braces', 'undo')}${action('work-test', 'Test frame')}</div>`;
-  const frame = $('.frame', stage);
-  function bars() {
-    const wBox = frame.clientWidth / bays,
-      h = frame.clientHeight;
-    $('.crosspieces', frame).innerHTML = w.bars
-      .map((dir, i) =>
-        !dir
-          ? ''
-          : `<i class="plank" style="left:${i * wBox}px;top:${dir === 'up' ? h : 0}px;width:${Math.hypot(wBox, h)}px;rotate:${Math.atan2(dir === 'up' ? -h : h, wBox)}rad"></i>`,
-      )
-      .join('');
-  }
-  function update() {
-    bars();
-    const next = need();
-    $$('.bolt', frame).forEach((el, i) => {
-      el.setAttribute('aria-pressed', String(w.pick === i));
-      el.classList.toggle('suggest', hinted() && next.includes(i));
-    });
-    message(
-      'Brace the frame.',
-      w.pick === -1
-        ? 'Pull a brace from corner to corner. Then push the frame to test it.'
-        : 'Tap the corner across and diagonally from this one.',
-    );
-    frame.classList.remove('wobbly');
-  }
-  function connect(i) {
-    if (w.pick === -1 || w.pick === i) {
-      w.pick = w.pick === i ? -1 : i;
-      fx();
-    } else {
-      const a = w.pick;
-      w.pick = -1;
-      if (high(a) === high(i) || Math.abs(idx(a) - idx(i)) !== 1) {
-        update();
-        save();
-        return miss('Use one top peg and one bottom peg in the same space, diagonally apart.');
-      }
-      const bay = Math.min(idx(a), idx(i));
-      w.bars[bay] = high(idx(a) < idx(i) ? a : i) ? 'down' : 'up';
-      fx('hammer');
-    }
-    update();
-    save();
-  }
-  const loose = $('.loose', frame);
-  const peg = (i) => middle($$('.bolt', frame)[i]);
-  // Stretch a loose brace from the first peg to the finger.
-  function stretch(from, to) {
-    const b = frame.getBoundingClientRect();
-    const [x, y] = peg(from);
-    loose.innerHTML = `<i class="plank" style="left:${x - b.left}px;top:${y - b.top}px;width:${Math.hypot(to[0] - x, to[1] - y)}px;rotate:${Math.atan2(to[1] - y, to[0] - x)}rad"></i>`;
-  }
-  const opposite = (a, b) => high(a) !== high(b) && Math.abs(idx(a) - idx(b)) === 1;
-  function near(from, x, y) {
-    const reach = Math.max(34, 0.33 * frame.clientHeight);
-    return range(2 * n).find((i) => {
-      const [u, v] = peg(i);
-      return opposite(from, i) && Math.hypot(u - x, v - y) < reach;
-    });
-  }
-  function solid() {
-    fx('fit');
-    buzz(30);
-    check();
-  }
-  const lean = (degrees) => (frame.style.transform = degrees ? `skewX(${degrees}deg)` : '');
-  let drag = null;
-  follow(stage, {
-    down(e) {
-      if (e.target.closest('.actions, .task-note')) return false;
-      const el = e.target.closest('.bolt');
-      if (el) {
-        const i = +el.dataset.bolt;
-        // Pressing the chosen peg again can start a drag or let it go.
-        const again = w.pick === i;
-        if (!again) connect(i);
-        drag = w.pick === i ? { bolt: i, again } : {};
-        return;
-      }
-      const b = frame.getBoundingClientRect();
-      if (e.clientY < b.top - 40 || e.clientY > b.bottom + 40) return false;
-      drag = { push: e.clientX };
-      frame.classList.remove('wobbly');
-      frame.classList.add('pushing');
-    },
-    move(e) {
-      if (drag?.bolt >= 0) {
-        const to = near(drag.bolt, e.clientX, e.clientY);
-        if (to !== undefined && to !== drag.to) buzz(10);
-        drag.to = to;
-        drag.moved = true;
-        return stretch(drag.bolt, to === undefined ? [e.clientX, e.clientY] : peg(to));
-      }
-      if (drag?.push === undefined) return;
-      const dx = e.clientX - drag.push;
-      const firm = !w.bars.includes('');
-      lean(clamp(-dx / 9, firm ? -0.7 : -15, firm ? 0.7 : 15));
-      if (!firm) scrape('sand', 0.15);
-      if (Math.abs(dx) > 42) drag.tested = true;
-    },
-    up(e, released) {
-      const { bolt, to, moved, tested, again } = drag || {};
-      drag = null;
-      loose.innerHTML = '';
-      frame.classList.remove('pushing');
-      lean(0);
-      if (!released) return;
-      if (bolt >= 0 && moved) {
-        const under = document.elementFromPoint(e.clientX, e.clientY)?.closest('.bolt');
-        const end = to ?? (under && +under.dataset.bolt);
-        if (end !== undefined && end !== bolt) connect(end);
-      }
-      if (again && !moved) connect(bolt);
-      if (!tested) return;
-      // Pushing the frame is free. It shows why the braces matter.
-      if (braceOK(step, w.bars)) return solid();
-      frame.classList.toggle('wobbly', w.bars.includes(''));
-      feedback(
-        w.bars.includes('')
-          ? 'It wobbles! Add a brace to each empty space.'
-          : 'It stands firm! Now copy the pattern on the plan.',
-      );
-    },
-  });
-  update();
-  const stopCoach = coach(stage, 'drag', () => {
-    const [a, b] = need();
-    // Do not give away a pattern the player has to copy.
-    if (a === undefined || (step.direction && bays > 1 && !hinted())) return null;
-    return [...peg(a), ...peg(b)];
-  });
-  return {
-    destroy: stopCoach,
-    resize: bars,
-    read: () =>
-      direction
-        ? 'From left to right, the braces slope ' + target.join(', ') + '.'
-        : 'Make triangles.',
-    guide: update,
-    hint: () => {
-      const p = need();
-      return p.length
-        ? 'Connect the two glowing pegs. A new brace replaces the old one.'
-        : 'All the braces fit. Push the frame or tap Test frame.';
-    },
-    action(act, el, e) {
-      if (act === 'work-bolt' && e.detail === 0) return connect(+el.dataset.bolt);
-      if (act === 'work-unbrace') {
-        w.bars.fill('');
-        w.pick = -1;
-        update();
-        save();
-        return;
-      }
-      if (act !== 'work-test') return;
-      if (!braceOK(step, w.bars)) {
-        frame.classList.remove('wobbly');
-        void frame.offsetWidth;
-        frame.classList.add('wobbly');
-        return miss(
-          w.bars.includes('')
-            ? 'Add a diagonal to each empty space.'
-            : 'It stands, but the pattern is different. Connect the other corners to change a brace.',
-        );
-      }
-      solid();
     },
   };
 }

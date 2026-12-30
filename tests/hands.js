@@ -581,6 +581,35 @@ const plays = {
     await g.up();
     await g.p.waitForSelector('.joined, .job-brace, .job-fit, .job-paint, .job-nail');
     assert.equal((await g.draft(16)).misses, 1);
+
+    // Even the smallest tab has a free center. A resize can flow directly
+    // into a push, and a partly pushed board springs back on interruption.
+    const last = await g.open(50, 'joint');
+    const board = await g.box('.joinery');
+    const mark = board.height / last.size;
+    const [u, v] = await g.mid('.tongue');
+    await g.down(u, v);
+    await g.to(u, v + last.pos * mark);
+    await g.up();
+    assert.deepEqual((await g.draft(50)).work, { pos: last.pos, width: 1 });
+    const [a, c] = await g.mid('.tongue');
+    await g.down(a, c);
+    await g.to(a + board.width * 0.1, c, 3);
+    await g.interrupt();
+    assert.equal(await g.p.locator('.tenon').evaluate(el => el.style.transform), '');
+    assert.equal(await g.p.locator('.dragging').count(), 0);
+    const [gx, gy] = await g.mid('.grip');
+    const bottom = gy + (last.width - 1) * mark;
+    await g.down(gx, gy);
+    await g.to(gx, bottom);
+    assert.ok(await g.p.locator('.aligned .slot .i-check').isVisible());
+    assert.deepEqual(await g.p.locator('.join-grid .edge').allTextContents(),
+      [String(last.pos), String(last.pos + last.width)]);
+    await g.snap('joint-aligned');
+    await g.to(gx + 19, bottom + 6, 3);
+    await g.to(gx + board.width * 0.4, bottom + 10);
+    await g.up();
+    await g.solved(50, 'joint');
   },
   async brace(g) {
     const s = await g.open(24, 'brace');
@@ -610,6 +639,58 @@ const plays = {
     }
     await push();
     await g.solved(24, 'brace');
+
+    // A whole frame is a single undoable gesture, including corrections.
+    const last = await g.open(50, 'brace');
+    const peg = i => g.mid('.bolt[data-bolt="' + i + '"]');
+    const point = i => peg(i + (i % 2 ? last.bays + 1 : 0));
+    const bars = () => g.p.locator('.crosspieces:not(.loose) .plank').count();
+    const empty = Array(last.bays).fill('');
+    const goal = empty.map((_, i) => braceDirection(last, i));
+    await g.down(...await point(0));
+    await g.interrupt();
+    assert.equal((await g.draft(50)).work.pick, -1);
+    await g.down(...await point(0));
+    await g.to(...await point(1));
+    await g.to(...await point(2));
+    assert.equal(await bars(), 2);
+    assert.deepEqual((await g.draft(50)).work.bars, empty);
+    await g.to(...await point(1));
+    assert.equal(await bars(), 1);
+    await g.snap('brace-trace');
+    await g.interrupt();
+    assert.equal(await bars(), 0);
+    assert.equal(await g.p.locator('.bolt.available, .loose i:visible').count(), 0);
+
+    // Tapping a pair still works, and a new drag can start elsewhere.
+    await g.press('work-bolt', '[data-bolt="1"]');
+    await g.press('work-bolt', '[data-bolt="6"]');
+    const prior = (await g.draft(50)).work.bars;
+    assert.deepEqual(prior, ['up', '', '', '', '']);
+    await g.down(...await point(0));
+    for (const i of [1, 0, 1, 2, 3, 4, 5]) await g.to(...await point(i), 4);
+    assert.equal(await bars(), 5);
+    assert.deepEqual((await g.draft(50)).work.bars, prior);
+    await g.interrupt();
+    assert.equal(await bars(), 1);
+    assert.deepEqual((await g.draft(50)).work.bars, prior);
+    await g.down(...await point(5));
+    for (const i of [4, 3, 2, 1, 0]) await g.to(...await point(i), 4);
+    await g.up();
+    assert.deepEqual((await g.draft(50)).work.bars, goal);
+    await g.press('work-undo');
+    assert.deepEqual((await g.draft(50)).work.bars, prior);
+    await g.press('work-redo');
+    assert.deepEqual((await g.draft(50)).work.bars, goal);
+    const [x, y] = await peg(0);
+    await g.down(x, y);
+    await g.to(x + 60, y, 3);
+    await g.interrupt();
+    assert.equal(await g.done(50, 'brace'), false);
+    await g.down(x, y);
+    await g.to(x + 60, y, 3);
+    await g.up();
+    await g.solved(50, 'brace');
   },
   async plan(g) {
     const s = await g.open(24, 'plan');
