@@ -98,6 +98,13 @@ export function knock(power) {
   hit(0, 0.05, 0.3 * power, 0, 800 + Math.random() * 1100);
   hit(210 + Math.random() * 260, 0.1, 0.24 * power, 0, 150);
 }
+// Three chisels hang on the wall. Each rings a little higher.
+export function note(i) {
+  if (!enabled || !ctx) return;
+  const f = [1047, 1319, 1568][i];
+  hit(f, 1.1, 0.13, 0, f * 0.997);
+  hit(f * 2.76, 0.35, 0.04, 0, f * 2.75);
+}
 export function fx(name = 'click') {
   if (!enabled || !ctx) return;
   switch (name) {
@@ -130,6 +137,11 @@ export function fx(name = 'click') {
       hit(784, 1.5, 0.16, 0, 780);
       hit(1571, 0.9, 0.06, 0, 1566);
       hit(2349, 0.45, 0.035, 0, 2340);
+      break;
+    case 'chirp':
+      hit(2300, 0.09, 0.07, 0, 3500);
+      hit(2700, 0.08, 0.07, 0.12, 3900);
+      hit(3300, 0.13, 0.06, 0.23, 2500);
       break;
     case 'oops':
       hit(285, 0.24, 0.13, 0, 145);
