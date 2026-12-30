@@ -106,13 +106,13 @@ export function note(i) {
   hit(f, 1.1, 0.13, 0, f * 0.997);
   hit(f * 2.76, 0.35, 0.04, 0, f * 2.75);
 }
-export function fx(name = 'click') {
+export function fx(name = 'click', power = 1) {
   if (!enabled || !ctx) return;
   switch (name) {
     case 'hammer':
-      hit(0, 0.14, 0.64, 0, 1750);
-      hit(188, 0.28, 0.35, 0, 93);
-      hit(510, 0.15, 0.13, 0, 430);
+      hit(0, 0.14, 0.64 * power, 0, 1750);
+      hit(188, 0.28, 0.35 * power, 0, 93);
+      hit(510, 0.15, 0.13 * power, 0, 430);
       break;
     case 'saw':
       hit(0, 0.4, 0.45, 0, 2500);

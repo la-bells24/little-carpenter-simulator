@@ -8,12 +8,12 @@ Help Chip make 50 wooden projects. Start with a birdhouse, take on a Ferris whee
 
 ## How to play
 
-**Begin a build** starts with the birdhouse. Hold a brass nail to lift the hammer and let go to hit it. Pick one of ten roof colors and brush the paint on. When the roof is done, drag the house or use the arrows to turn it in 3D. Tap **Paint view** to return to the close-up and **Finish** to put it on your shelf.
+**Begin a build** starts with the birdhouse. Drag the hammer from the bench to a brass nail. You can also hold a nail to lift the hammer and let go to hit it. Pick one of ten roof colors and brush the paint on. When the roof is done, drag the house or use the arrows to turn it in 3D. Tap **Paint view** to return to the close-up and **Finish** to put it on your shelf.
 
 You do the work with your own hands, by mouse or finger:
 
-- **Hammer:** hold longer for a harder hit. Light taps work too, but take a few more.
-- **Fit:** drag a part to its place. It clicks in when it's close.
+- **Hammer** by pulling up on a nail, then swinging back down. A higher swing hits harder. You can keep your finger down and swing again. Light taps work too. For one strong hit, drag the hammer to a nail or tap the hammer and then the nail. If the nails have numbers, follow them in order.
+- **Fit** by dragging the matching part to the blue spot. A check shows how it will sit. Let go to fit it. If you see a cross, pull the piece away to try again without losing a star. You can also tap a piece to send it straight to the spot.
 - **Sand** by taking the block or rubbing the wood directly. Go back and forth along the grain. Each stroke fades the scratches under the block and fills the green bar. If you leave a project, the same marks are waiting when you return.
 - **Measure** by sliding the pencil along the ruler. The number below shows your mark. The arrows on the wood show how much you will keep. Pull the pencil across the wood to draw your line.
 - **Set an angle** by turning the red pointer. Pull it toward the pin to draw the cut.
@@ -56,6 +56,10 @@ There are 321 steps in total. Get one star for finishing, one for avoiding mista
 
 On a keyboard, use Tab to move between controls. Press Enter or Space to use them. That works for everything on the home screen's bench, the cloth and the stars as well. A few presses finish a nail, a cut or a hole. Arrow keys move the pencil and angle pointer, turn finished toys or choose squares on the Free Build board. In Free Build, Enter adds a block and Delete removes one. M picks a block up to move it, C paints it and R turns the next one. Esc closes a menu or goes home.
 
+To hammer with a keyboard, use Left and Right to choose a nail. Press Up to raise the hammer and Down to hit, or hold Space and let go. Enter gives a lighter hit. Try the [Birdhouse](https://la-bells24.github.io/little-carpenter-simulator/#practice/1/nail) or the numbered nails on the [Park bench](https://la-bells24.github.io/little-carpenter-simulator/#practice/14/nail).
+
+To fit a part, focus it in the tray and press M. Follow the arrow directions and press Enter on the check mark. Esc puts it back. You can also press Enter on a part in the tray to fit it straight away. Try the [Toy car](https://la-bells24.github.io/little-carpenter-simulator/#practice/2/fit).
+
 When drilling or sanding, move with the arrow keys. Home and End jump to the ends of a row. Hold Space as you move to carry the tool, or press Enter to finish one spot. Try the [Flower box drill](https://la-bells24.github.io/little-carpenter-simulator/#practice/7/drill) and the [Picture frame sander](https://la-bells24.github.io/little-carpenter-simulator/#practice/8/sand).
 
 To paint with a keyboard, focus a color and press B to pick up the brush. Use the arrows to move it and hold Space to paint. Home and End reach the edges. N finds another bare spot. Press Enter on a color to fill in one go. Use Ctrl or Command with Z to undo and Shift with it to redo. Try the [Airplane](https://la-bells24.github.io/little-carpenter-simulator/#practice/12/paint).
@@ -77,14 +81,14 @@ Run `npm start` with Python 3 installed and visit [the local game](http://127.0.
 1. Use Node 22 or newer. Run `npm test` to verify the models, cut lists, answers, progress rules and offline file list.
 2. Install browser test tools with `npm ci` and `npx playwright install chromium`. You can set `CHROMIUM_PATH` to an existing Chromium executable.
 3. Run `npm run test:browser` to play all 50 levels, try the toys, unlock the story, download the certificate and check offline play. The tests start their own temporary server under the GitHub Pages subpath. Set `URL` to a published URL ending in a slash to test it instead. For Firefox, run `npx playwright install firefox` followed by `ENGINE=firefox npm run test:browser`.
-4. For a phone playthrough, run `SIZE=390x844 TOUCH=1 node tests/play.js`. Set `FIRST` and `LAST` to test a range. Run `STEP=nail,paint node tests/hands.js` to try single tools with real mouse and finger movements. Run `ALL_PAINT=1 node tests/paint-controls.js` to brush all 50 projects with the keyboard. Run `ALL_PRACTICE=1 node tests/practice.js` to try all 321 practice exercises.
+4. For a phone playthrough, run `SIZE=390x844 TOUCH=1 node tests/play.js`. Set `FIRST` and `LAST` to test a range. Run `STEP=nail,paint node tests/hands.js` to try single tools with real mouse and finger movements. Run `ALL_NAILS=1 node tests/hammer-controls.js` to hammer all 29 projects with nails. Run `ALL_FITS=1 node tests/fit-controls.js` to place all 218 parts by keyboard. Run `ALL_PAINT=1 node tests/paint-controls.js` to brush all 50 projects with the keyboard. Run `ALL_PRACTICE=1 node tests/practice.js` to try all 321 practice exercises.
 5. After changing runtime files, run `npm run cache` and commit the updated `offline-files.js` with your changes.
 
 ## Inside the workshop
 
 The [project plans](src/levels.js) and [3D models](src/models.js) share named parts. The [renderer](src/render.js) draws the wooden pieces, lighting, contact shadows and picking map on a canvas. It works without WebGL. The [motion code](src/motion.js) moves each part around its own hinge, axle or track. The [grip](src/grip.js) finds the position that keeps a held part under the finger, then lets it coast, swing or drop. The [puzzles](src/puzzles.js) include a packing solver that can find a next move or spot a dead end with the player's current pieces.
 
-The [hand tools](src/hands.js) follow the mouse or finger. The [bench](src/bench.js), [assembly](src/assembly.js) and [painting](src/painting.js) steps decide how much work each movement does. The [cutting tools](src/cutting.js) share the pencil and saw gestures. The [planning board](src/planning.js) uses the same [cut list](src/cutlist.js) for previews and saved moves. The [brush strokes](src/brushwork.js) show new paint only where the brush has been. The [home screen](src/homebench.js) lays its bird, tools and wood shavings over the painted picture. When a toy is done, the [cloth](src/unveil.js) hangs on its outline and moves like real linen, and the [party](src/party.js) looks after the stars and confetti.
+The [hand tools](src/hands.js) follow the mouse or finger. The [bench](src/bench.js), [assembly](src/assembly.js) and [painting](src/painting.js) steps decide how much work each movement does. The [hammer](src/hammer.js) follows a swing or a hold and shows how hard the next hit will be. The [cutting tools](src/cutting.js) share the pencil and saw gestures. The [planning board](src/planning.js) uses the same [cut list](src/cutlist.js) for previews and saved moves. The [brush strokes](src/brushwork.js) show new paint only where the brush has been. The [home screen](src/homebench.js) lays its bird, tools and wood shavings over the painted picture. When a toy is done, the [cloth](src/unveil.js) hangs on its outline and moves like real linen, and the [party](src/party.js) looks after the stars and confetti.
 
 The [birdhouse close-up](src/birdhouse.js) uses separate portrait and landscape images. Its canvas draws each nail as it goes in and changes the paint on the roof, in the tin and on the brush. Turning the house opens its 3D model. All 50 projects and Free Build share a pine texture, lighting and shadows.
 

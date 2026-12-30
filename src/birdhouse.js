@@ -5,6 +5,7 @@ import { finishes } from './render.js';
 import { brushwork, layer, sheet } from './brushwork.js';
 
 const wide = {
+  hammer: [1160, 706, 1666, 937],
   nails: [
     [660, 673, 692, 667],
     [1021, 690, 1047, 685],
@@ -16,6 +17,7 @@ const wide = {
   ],
 };
 const tall = {
+  hammer: [616, 1039, 934, 1234],
   nails: [
     [267, 927, 297, 920],
     [609, 939, 638, 933],
@@ -28,9 +30,10 @@ const tall = {
 };
 const portrait = '(max-aspect-ratio: 2/3)';
 
-export function nailPosition(index) {
+export function nailPosition(index, depth = 0) {
   const phone = matchMedia(portrait).matches;
-  const [x, y] = (phone ? tall : wide).nails[index];
+  const [a, b, u, v] = (phone ? tall : wide).nails[index];
+  const x = a + (u - a) * depth, y = b + (v - b) * depth;
   return phone ? [(100 * x) / 941, (100 * y) / 1672] : [(100 * x) / 1672, (100 * y) / 941];
 }
 
@@ -243,6 +246,17 @@ export function birdhouse(stage, work) {
   update();
   return {
     update,
+    // The edge of the bench can be cropped. Keep the center of the button
+    // on the visible part of the tool, including when it receives focus.
+    placeHammer() {
+      const button = $('.hammer-pickup', frame);
+      const box = frame.getBoundingClientRect();
+      const phone = matchMedia(portrait).matches;
+      const [x, y, right, bottom] = (phone ? tall : wide).hammer;
+      const scale = box.width / (phone ? 941 : 1672);
+      const width = Math.min(right * scale, innerWidth - box.left) - x * scale;
+      button.style.cssText = `left:${x * scale}px;top:${y * scale}px;width:${width}px;height:${(bottom - y) * scale}px`;
+    },
     // Put a color on the brush and in the tin.
     load(color) {
       dipped = color;
