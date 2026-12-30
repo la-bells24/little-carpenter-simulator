@@ -71,6 +71,7 @@ export function turntable(canvas, parts, options = {}) {
     layer;
   const paint = (fast = false) => {
     if (canvas.isConnected && !options.hidden?.()) {
+      if (options.pose) shown = options.pose(yaw);
       const view = draw(canvas, shown, {
         ...options,
         frame: parts,

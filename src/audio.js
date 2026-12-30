@@ -92,6 +92,12 @@ export function scrape(name, power = 1) {
   volume.setTargetAtTime(voices[name][2] * Math.min(1, power), now, 0.015);
   volume.setTargetAtTime(0, now + 0.08, 0.045);
 }
+// Wood on wood. A harder hit is louder, and no two sound the same.
+export function knock(power) {
+  if (!enabled || !ctx) return;
+  hit(0, 0.05, 0.3 * power, 0, 800 + Math.random() * 1100);
+  hit(210 + Math.random() * 260, 0.1, 0.24 * power, 0, 150);
+}
 export function fx(name = 'click') {
   if (!enabled || !ctx) return;
   switch (name) {
