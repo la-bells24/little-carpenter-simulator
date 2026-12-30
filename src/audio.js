@@ -98,7 +98,7 @@ export function knock(power) {
   hit(0, 0.05, 0.3 * power, 0, 800 + Math.random() * 1100);
   hit(210 + Math.random() * 260, 0.1, 0.24 * power, 0, 150);
 }
-// Three chisels hang on the wall. Each rings a little higher.
+// The three chisels on the wall and the three stars. Each rings a little higher.
 export function note(i) {
   if (!enabled || !ctx) return;
   const f = [1047, 1319, 1568][i];

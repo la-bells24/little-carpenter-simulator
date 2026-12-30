@@ -1,4 +1,4 @@
-import { $, icon, action } from './ui.js';
+import { $, icon, action, noop } from './ui.js';
 import { turntable } from './turntable.js';
 import { demonstration } from './motion.js';
 import { point, within } from './geometry.js';
@@ -41,7 +41,8 @@ export function handles(view, demo) {
 
 // No automatic playback. Take hold of a moving part to play with it, or use the
 // button and slider. With reduced motion the button steps and nothing coasts.
-export function finishedToy(canvas, id, color) {
+// A covered toy waits with its moving hand until invite() is called.
+export function finishedToy(canvas, id, color, covered = false) {
   const demo = demonstration(id);
   const clock = id === 23 || id === 49;
   const max = clock ? 720 : 360;
@@ -418,8 +419,9 @@ export function finishedToy(canvas, id, color) {
   label();
   paint(false);
   // Show the way with the part that has the longest clear path.
-  const stopCoach = coach(document, 'drag', () => {
-    if (learned || !view) return null;
+  let stopCoach = noop;
+  const showWay = () => {
+    if (learned || playing || t || !view) return null;
     const box = canvas.getBoundingClientRect();
     const end = touch.max === Infinity || touch.kind === 'finish' ? (clock ? 0.02 : 0.17) : 0.8;
     let best = null;
@@ -433,8 +435,15 @@ export function finishedToy(canvas, id, color) {
     if (!best || best.far < 12) return null;
     const { from, to } = best;
     return [box.left + from[0], box.top + from[1], box.left + to[0], box.top + to[1]];
-  });
+  };
+  function invite() {
+    stopCoach();
+    stopCoach = coach(document, 'drag', showWay);
+  }
+  if (!covered) invite();
   return {
+    invite,
+    inside: (x, y) => view.pick(x, y) >= 0,
     turn: viewer.turn,
     pause,
     snapshot: viewer.snapshot,

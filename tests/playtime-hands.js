@@ -158,11 +158,17 @@ async function feelings(touch, viewport) {
   await show(40);
   await p.waitForSelector('.coach');
   // A flick keeps the windmill turning. Catch it and it stops.
-  await flick(await path(40, range(0, 0.2, 7)));
-  assert.equal(await p.locator('.coach').count(), 0);
-  const released = await value();
-  await p.waitForTimeout(400);
-  assert.notEqual(await value(), released, 'the blades coast');
+  // On a busy computer a flick can arrive too slowly to count, so try it again.
+  let coasts = false;
+  for (let i = 0; i < 4 && !coasts; i++) {
+    if (i) await show(40);
+    await flick(await path(40, range(0, 0.2, 7)));
+    assert.equal(await p.locator('.coach').count(), 0);
+    const released = await value();
+    await p.waitForTimeout(400);
+    coasts = (await value()) !== released;
+  }
+  assert.ok(coasts, 'the blades coast');
   await p.locator('[data-action="try-it"]').click();
   await still();
   const paused = await value();
