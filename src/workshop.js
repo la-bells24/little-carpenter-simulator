@@ -1,4 +1,4 @@
-import { $, button, action, icon, art, burst, notice, noop, soundButton, rating } from './ui.js';
+import { $, button, action, icon, art, burst, notice, noop, soundButton } from './ui.js';
 import { fx, readAloud, hush, wakeSound, soundOn } from './audio.js';
 import { chapter, stepNames, ranks } from './levels.js';
 import { model } from './models.js';
@@ -6,6 +6,9 @@ import { newDraft, ready, advance } from './puzzles.js';
 import { finish, nextLevel } from './store.js';
 import { spinButtons } from './turntable.js';
 import { finishedToy } from './playtime.js';
+import { unveil } from './unveil.js';
+import { party, bells } from './party.js';
+import { calm } from './hands.js';
 import { pages } from './story.js';
 import { remember, mastered, practiceResult } from './practice.js';
 import { nail, fit } from './assembly.js';
@@ -40,6 +43,7 @@ export function startWorkshop({ app, state, player, level, save, go, pop, practi
     ctx,
     locked = false,
     spinning,
+    cloth,
     finished = false,
     job;
   let instruction = '',
@@ -208,7 +212,6 @@ export function startWorkshop({ app, state, player, level, save, go, pop, practi
     const firstWin = !player.wins[id];
     const stars = finish(player, id, draft, color);
     save();
-    fx('yay');
     const total = Object.keys(player.wins).length,
       chapterIndex = chapter(id);
     const full = firstWin && total === 50;
@@ -218,6 +221,7 @@ export function startWorkshop({ app, state, player, level, save, go, pop, practi
       (_, i) => player.wins[10 * chapterIndex + i + 1],
     ).every(Boolean);
     const next = nextLevel(player, id);
+    const friend = ['Sky', 'Clover', 'Fern', 'Chip'][id % 4 === 1 ? 0 : id % 4];
     const label = full
       ? 'All 50 built!'
       : badge && firstWin
@@ -228,7 +232,7 @@ export function startWorkshop({ app, state, player, level, save, go, pop, practi
       <div class="row">${button('download', 'Save picture')}${soundButton(state.sound)}</div>
     </header>
     <div class="victory">
-      <h1>${label}</h1>${rating(stars, true)}
+      <h1>${label}</h1>${bells(stars)}
       <div class="toy-view">
         <canvas role="img" aria-label="${level.name}. Turn your toy with a drag or the arrows"></canvas>
         ${spinButtons()}
@@ -246,7 +250,7 @@ export function startWorkshop({ app, state, player, level, save, go, pop, practi
           ${icon('right')}
         </button>`
             : `<div class="win-detail paper">
-          ${art(['sky', 'clover', 'fern', 'chip'][id % 4 === 1 ? 0 : id % 4], 'winner')}
+          <button type="button" class="friend" aria-label="Cheer with ${friend}">${art(friend.toLowerCase(), 'winner')}</button>
           <div><h2>${total} / 50 projects</h2><p>${level.lesson}</p></div>
         </div>`
       }
@@ -256,11 +260,36 @@ export function startWorkshop({ app, state, player, level, save, go, pop, practi
         ${next ? action('open-level', 'Next level' + icon('next'), 'green', `data-id="${next}"`) : action('free', 'Free Build' + icon('next'))}
       </div>
     </div>`;
-    spinning = finishedToy($('.toy-view canvas'), id, color);
-    stop = () => spinning.destroy();
-    if (state.narrator) readAloud(label + ' ' + level.lesson);
-    for (let i = 0; i < 3; i++)
-      burst(innerWidth * (0.17 + 0.33 * i), innerHeight * 0.38, full ? 56 : 34);
+    const covered = !calm(),
+      canvas = $('.toy-view canvas');
+    spinning = finishedToy(canvas, id, color, covered);
+    const guests = party(app, stars);
+    const reveal = () => {
+      fx('yay');
+      guests.cheer(full);
+      spinning.invite();
+      if (state.narrator) readAloud((covered ? '' : label + ' ') + level.lesson);
+    };
+    if (covered) {
+      cloth = unveil(canvas, spinning.inside, reveal);
+      if (state.narrator) readAloud(label + ' Pull off the cloth.');
+      // Playing with the toy in any other way takes the cloth off too.
+      for (const type of ['click', 'input', 'keydown'])
+        $('.victory').addEventListener(type, (e) => {
+          if (
+            e.type === 'keydown'
+              ? e.target === canvas && e.key !== 'Tab'
+              : e.target.closest('.playtime')
+          )
+            cloth?.whip();
+        });
+    } else reveal();
+    stop = () => {
+      cloth?.destroy();
+      cloth = null;
+      guests.destroy();
+      spinning.destroy();
+    };
     app.focus({ preventScroll: true });
   }
   mount();
