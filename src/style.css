@@ -3592,6 +3592,25 @@ input:not([type]) {
 .tile-highlight {
   pointer-events: none;
 }
+.board.movable {
+  cursor: grab;
+}
+.carrying,
+.carrying * {
+  cursor: grabbing;
+}
+.held-block {
+  position: absolute;
+  filter: drop-shadow(0 0.9em 0.45em #1d0c0480);
+}
+.block-tray .block,
+.studio-swatches .swatch {
+  touch-action: none;
+}
+.kit.put-away {
+  outline: 4px solid var(--copper);
+  outline-offset: 3px;
+}
 .building-tip {
   background: var(--glass);
   box-shadow: var(--trim);

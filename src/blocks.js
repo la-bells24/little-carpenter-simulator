@@ -15,6 +15,12 @@ export function cells(kind, x, z, rotation) {
   }
   return result;
 }
+// The nearest square where the whole piece stays on the board.
+export function fitSquare(kind, [x, z], rotation) {
+  const r = Math.floor(spans[kind] / 2);
+  const inside = (n) => Math.max(r, Math.min(side - 1 - r, n));
+  return rotation % 2 ? [x, inside(z)] : [inside(x), z];
+}
 export function highest(pieces, x, z) {
   let high = 0,
     index = -1;
@@ -28,12 +34,14 @@ export function highest(pieces, x, z) {
   return { high, index };
 }
 export function place(pieces, kind, x, z, rotation, color) {
-  if (pieces.length >= maxPieces) return { error: 'This build is full. Save it or remove a piece.' };
+  if (pieces.length >= maxPieces)
+    return { error: 'This build is full. Save it or remove a piece.' };
   const footprint = cells(kind, x, z, rotation);
   if (footprint.some(([u, v]) => u < 0 || v < 0 || u >= side || v >= side))
     return { error: 'Try a square closer to the middle.' };
   const y = Math.max(...footprint.map(([u, v]) => highest(pieces, u, v).high));
-  if (y + heights[kind] > limit) return { error: 'That stack is tall enough. Try a different square.' };
+  if (y + heights[kind] > limit)
+    return { error: 'That stack is tall enough. Try a different square.' };
   return { piece: [kind, x, y, z, rotation, color] };
 }
 export function remove(pieces, index) {
@@ -68,7 +76,15 @@ export function studioParts(pieces, withBoard = false) {
     box(0, -0.38, 0, 7.42, 0.45, 7.42, 'walnut');
     for (let x = 0; x < side; x++)
       for (let z = 0; z < side; z++) {
-        const tile = box(x - 3, -0.105, z - 3, 0.978, 0.205, 0.978, (x + z) % 2 ? '#ffe9b5' : '#eab365');
+        const tile = box(
+          x - 3,
+          -0.105,
+          z - 3,
+          0.978,
+          0.205,
+          0.978,
+          (x + z) % 2 ? '#ffe9b5' : '#eab365',
+        );
         tile.tile = [x, z];
       }
   }
