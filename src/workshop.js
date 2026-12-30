@@ -13,7 +13,8 @@ import { pages } from './story.js';
 import { remember, mastered, practiceResult } from './practice.js';
 import { nail, fit } from './assembly.js';
 import { paint } from './painting.js';
-import { sand, measure, angle, drill, joint, plan, brace } from './bench.js';
+import { sand, measure, angle, drill, joint, brace } from './bench.js';
+import { plan } from './planning.js';
 
 const tasks = { nail, fit, paint, sand, measure, angle, drill, joint, plan, brace };
 export function startWorkshop({ app, state, player, level, save, go, pop, practice }) {

@@ -54,7 +54,7 @@ export function initial(step) {
     case 'brace':
       return { bars: Array(step.bays).fill(''), pick: -1 };
     case 'plan':
-      return { slots: step.cuts.map(() => -1), board: 0 };
+      return { slots: step.cuts.map(() => -1), order: [], board: 0 };
     case 'joint':
       return { pos: 0, width: 1 };
     default:

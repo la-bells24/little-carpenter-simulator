@@ -47,6 +47,7 @@ function hit(f, duration, volume, delay = 0, to = f) {
 // noise follows the player's own rhythm and fades as soon as they stop.
 const voices = {
   sand: [3100, 0.7, 0.2],
+  pencil: [4300, 0.85, 0.14],
   saw: [1650, 1.3, 0.42],
   paint: [850, 0.6, 0.2],
   drill: [1250, 1, 0.17],
