@@ -153,18 +153,42 @@ const plays = {
   async sand(g) {
     const s = await g.open(8, 'sand');
     const b = await g.box('.scuffs');
+    const parked = await g.mid('.sanding-tool');
     for (let r = 0; r < s.rows; r++) {
       const y = b.y + (b.height * (r + 0.5)) / s.rows;
       await rub(g, [b.x + 4, y], [b.x + b.width - 4, y], 1);
       if (!r) {
         assert.equal(await g.p.locator('.smooth').count(), 0, 'One pass is not enough');
+        await g.up();
+        assert.deepEqual(await g.mid('.sanding-tool'), parked, 'Lifting uncovers the scratches');
+        const partial = await g.draft(8);
+        assert.equal(Object.keys(partial.work.wear).length, 5, 'Only the rubbed row should fade');
+        const scratches = () => g.p.locator('.scuffs svg').evaluateAll(
+          marks => marks.map(mark => mark.style.cssText));
+        const before = await scratches();
+        await g.p.reload();
+        await g.p.waitForSelector('.job-sand');
+        assert.deepEqual(await g.draft(8), partial);
+        assert.deepEqual(await scratches(), before, 'The same scratches are visible on return');
         await g.snap('sand');
+        await g.down(b.x + b.width - 4, y);
       }
       for (let i = 0; i < 4 && !(await g.done(8, 'sand')); i++)
         await g.to(i % 2 ? b.x + b.width - 4 : b.x + 4, y);
       await g.up();
     }
     await g.solved(8, 'sand');
+
+    // The handle above the wood can be picked up directly too.
+    await g.open(4, 'sand');
+    const row = await g.box('.scuffs');
+    const y = row.y + row.height / 2;
+    await g.down(...(await g.mid('.sanding-tool img')));
+    await g.to(row.x + row.width - 3, y);
+    await g.to(row.x + 3, y);
+    await g.to(row.x + row.width - 3, y);
+    await g.up();
+    await g.solved(4, 'sand');
   },
   async measure(g) {
     const s = await g.open(12, 'measure');
@@ -359,20 +383,55 @@ const plays = {
   },
   async drill(g) {
     const s = await g.open(11, 'drill');
-    const [first, ...rest] = holes(s);
+    const [first, last] = holes(s);
     const at = (c) => g.mid(`.pilot[data-code="${c}"]`);
     await g.down(...(await at(first)));
     await g.p.waitForTimeout(150);
     await g.up();
     const part = (await g.draft(11)).work;
     assert.ok(part.depth[first] > 0.3 && !part.done.length, 'A half-drilled hole stays');
-    for (const c of [first, ...rest]) {
-      await g.down(...(await at(c)));
-      if (c !== first) await g.snap('drill');
-      await g.p.waitForSelector(`.pilot.drilled[data-code="${c}"]`);
-      await g.up();
-    }
+    // Keep the drill down and carry it to another marked hole.
+    await g.down(...(await at(first)));
+    await g.to(...(await at(last)));
+    await g.up();
+    const carried = (await g.draft(11)).work;
+    assert.ok(carried.depth[last] > 0, 'A held drill can move to the next hole');
+    await g.p.reload();
+    await g.p.waitForSelector('.job-drill');
+    assert.deepEqual((await g.draft(11)).work, carried);
+    await g.down(...(await at(first)));
+    await g.p.waitForSelector(`.pilot.drilled[data-code="${first}"]`);
+    await g.to(...(await at(last)));
+    await g.snap('drill');
+    await g.p.waitForSelector(`.pilot.drilled[data-code="${last}"]`);
+    await g.up();
     await g.solved(11, 'drill');
+
+    // On a mirror board, pick up the tool from the paper. Pause on
+    // unmarked wood, then finish the same hole without lifting a finger.
+    await g.open(50, 'drill');
+    await g.down(...(await g.mid('.drill-dock img')));
+    await g.to(...(await at('A9')));
+    await g.p.waitForSelector('.hand.drill.working');
+    assert.equal(await g.p.locator('.drill-dock b').innerText(), 'A9');
+    const bit = await g.box('.hand.drill');
+    assert.ok(bit.x >= 0 && bit.x + bit.width <= g.p.viewportSize().width);
+    const depth = () => g.p.locator('.pilot[data-code="A9"]').evaluate(
+      btn => Number(btn.style.getPropertyValue('--depth')));
+    await g.to(...(await at('A8')), 2);
+    const start = await depth();
+    assert.ok(start > 0 && start < 1);
+    await g.p.waitForTimeout(200);
+    assert.equal(await depth(), start, 'The bit lifts off as it leaves the last hole');
+    assert.equal(await g.p.locator('.hand.drill.working').count(), 0);
+    await g.to(...(await at('A9')));
+    await g.p.waitForSelector('.pilot.drilled[data-code="A9"]');
+    await g.up();
+    assert.deepEqual(await g.p.locator('.hole-list .check').allTextContents(), ['A1']);
+    assert.equal((await g.draft(50)).misses, 0);
+    await g.down(...(await at('A8')));
+    await g.up();
+    assert.equal((await g.draft(50)).misses, 1, 'A direct wrong guess still counts');
   },
   async joint(g) {
     const s = await g.open(16, 'joint');

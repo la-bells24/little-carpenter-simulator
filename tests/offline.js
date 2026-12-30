@@ -43,6 +43,29 @@ try {
     await p.evaluate((k) => JSON.parse(localStorage.getItem(k)).players[0].wins[1].stars, key),
     3,
   );
+  // A stroke or a light tap must survive closing the game without a network.
+  await p.goto(url + '#level/4');
+  await p.locator('.scuffs button').first().focus();
+  await p.keyboard.down('Space');
+  await p.keyboard.press('End');
+  await p.keyboard.up('Space');
+  const progress = () => p.getByRole('progressbar').evaluate((bar) => bar.position);
+  const firstPass = await progress();
+  assert.ok(firstPass > 0 && firstPass < 1);
+  await p.reload();
+  assert.equal(await progress(), firstPass);
+  await p.locator('.scuffs button').last().focus();
+  await p.keyboard.down('Space');
+  await p.keyboard.press('Home');
+  await p.keyboard.up('Space');
+  await p.waitForSelector('.job-fit');
+  await p.goto(url + '#level/7');
+  const pilot = p.locator('.pilot[data-code="B1"]');
+  await pilot.click();
+  const drilled = await pilot.getAttribute('aria-description');
+  assert.equal(drilled, '34% drilled');
+  await p.reload();
+  assert.equal(await pilot.getAttribute('aria-description'), drilled);
   await p.goto(url + '#levels/4');
   await p.reload();
   await p.waitForSelector('.location');

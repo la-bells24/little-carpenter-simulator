@@ -44,7 +44,7 @@ export function initial(step) {
       // How far each nail or hole has gone in, from 0 to 1.
       return { done: [], depth: {} };
     case 'sand':
-      return { done: [] };
+      return { done: [], wear: {} };
     case 'measure':
       return { value: step.start, strokes: 0 };
     case 'angle':

@@ -14,12 +14,12 @@ You do the work with your own hands, by mouse or finger:
 
 - **Hammer:** hold longer for a harder hit. Light taps work too, but take a few more.
 - **Fit:** drag a part to its place. It clicks in when it's close.
-- **Sand:** rub until the scratches are gone.
+- **Sand** by taking the block or rubbing the wood directly. Go back and forth along the grain. Each stroke fades the scratches under the block and fills the green bar. If you leave a project, the same marks are waiting when you return.
 - **Measure** by sliding the pencil along the ruler. The number below shows your mark. The arrows on the wood show how much you will keep. Pull the pencil across the wood to draw your line.
 - **Set an angle** by turning the red pointer. Pull it toward the pin to draw the cut.
 - **Saw** back and forth on the line until the pieces separate. You can also tap **Saw** or **Cut** to draw the line and keep tapping to cut. The green bar shows your progress. You can leave a project mid-cut and pick it up later.
 - **Plan cuts** by carrying each piece onto a board. Slide it between other pieces to choose the order. Striped gaps show the wood lost to the saw. Tap a piece to put it back in the tray. Undo and Redo step through individual moves.
-- **Drill:** press and hold until the drill goes through.
+- **Drill** by holding a spot from the plan. Keep holding and slide to the next one. The bit lifts as you cross the board and starts again when you pause over another spot on the plan. You can also drag the drill off the paper. On a mirror puzzle count the columns from the right. The gold lines on the plan show how deep each hole is.
 - **Join:** slide the tab up or down, pull its edge to size it and push it in.
 - **Brace:** pull a brace from corner to corner, then push the frame to see if it wobbles.
 - **Paint:** dip the brush in a color and rub it over the wood. Tap the color again to fill in the rest.
@@ -55,6 +55,8 @@ There are 321 steps in total. Get one star for finishing, one for avoiding mista
 **Free Build** lets you invent your own toys with eight kinds of blocks and ten finishes. Start from a clear board or choose a cottage, truck or castle with the **+** button. Drag a block onto the board, or choose one and tap a square. A wide piece spans three squares and moves in from the edge to fit. Set a block on top of another to build higher. Drag a placed block to move it, or drop it on the tray to put it away. Drag a color over the build to paint it. Tap with a second finger to turn a block in the air. The eraser removes pieces too. Save up to 12 designs per player.
 
 On a keyboard, use Tab to move between controls. Press Enter or Space to use them. That works for everything on the home screen's bench, the cloth and the stars as well. A few presses finish a nail, a cut or a hole. Arrow keys move the pencil and angle pointer, turn finished toys or choose squares on the Free Build board. In Free Build, Enter adds a block and Delete removes one. M picks a block up to move it, C paints it and R turns the next one. Esc closes a menu or goes home.
+
+When drilling or sanding, move with the arrow keys. Home and End jump to the ends of a row. Hold Space as you move to carry the tool, or press Enter to finish one spot. Try the [Flower box drill](https://la-bells24.github.io/little-carpenter-simulator/#practice/7/drill) and the [Picture frame sander](https://la-bells24.github.io/little-carpenter-simulator/#practice/8/sand).
 
 When planning cuts, press M on a piece to pick it up. Up and Down change boards. Left and Right slide the piece past its neighbors. Press Enter to place it, Delete to return it to the tray or Esc to cancel.
 
