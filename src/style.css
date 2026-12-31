@@ -3906,7 +3906,8 @@ input:not([type]) {
   transform: translateX(-50%);
 }
 .studio header .btn {
-  font-size: clamp(18px, 2.68dvh, 34px);
+  font-size: clamp(16px, min(2.68dvh, 2.5vw), 34px);
+  padding-inline: 0.8em;
 }
 .craft-space {
   position: absolute;
@@ -3931,10 +3932,17 @@ input:not([type]) {
 }
 .build-actions {
   display: flex;
-  gap: 0.68em;
+  gap: min(0.54em, 1vw);
+  max-width: 100%;
+  justify-content: center;
+  flex-wrap: wrap;
 }
 .build-actions .disc {
-  --unit: clamp(39px, min(4.55vw, 6.54dvh), 70px);
+  --unit: min(5.5vw, clamp(39px, min(4.55vw, 6.54dvh), 70px));
+}
+.build-actions .add-row {
+  padding: 0 0.44em;
+  font-size: calc(var(--unit) * 0.37);
 }
 .build-actions [aria-pressed='true'] {
   color: var(--ink);
@@ -3966,7 +3974,7 @@ input:not([type]) {
 .tile-highlight {
   pointer-events: none;
 }
-.board.movable {
+.board.movable:not(.drawing) {
   cursor: grab;
 }
 .carrying,
@@ -4134,13 +4142,36 @@ input:not([type]) {
   .build-actions .disc {
     --unit: min(10vw, 5.5dvh);
   }
+  .build-actions {
+    gap: min(0.54em, 1.5vw);
+  }
   .building-tip {
     font-size: min(3.36vw, 1.93dvh);
     padding: 0.51em 0.88em;
     border-radius: 1em;
-    min-height: 3.31em;
+  }
+}
+/* A second line of instructions must not move the square under the hand. */
+@media (max-aspect-ratio: 3/2) {
+  .building-tip {
+    min-height: 3.45em;
     display: flex;
     align-items: center;
+  }
+}
+@media (max-width: 640px) {
+  .studio header .plaque {
+    position: static;
+    transform: none;
+    padding-inline: 0;
+    white-space: nowrap;
+  }
+  .studio header [data-action='studio-save'] {
+    min-width: 2.4em;
+    padding-inline: 0.42em;
+  }
+  .studio header [data-action='studio-save'] span {
+    display: none;
   }
 }
 @media (max-height: 550px) and (orientation: landscape) {
@@ -4176,7 +4207,7 @@ input:not([type]) {
     font-size: 3.16dvh;
   }
   .build-actions .disc {
-    --unit: 8.9dvh;
+    --unit: min(5.2vw, 8.9dvh);
   }
   .building-tip {
     font-size: 1em;

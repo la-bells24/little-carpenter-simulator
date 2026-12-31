@@ -211,7 +211,7 @@ function about() {
     <p><b>Practice</b> on the map lets you try one step. Chip remembers steps where you needed a hint or another try.</p>
     <p><b>Story</b> starts with a tiny door. Build ten different projects to turn the page.</p>
     <p><b>My Builds</b> holds finished projects. Push, pull or flick the parts that move, or tap <b>Try it</b>. Turn a toy around or save its picture.</p>
-    <p><b>Free Build</b> lets you invent your own toy. Drag blocks onto the board. Save your toy, then open it in <b>My Builds</b> to throw a ball at it.</p>
+    <p><b>Free Build</b> lets you invent your own toy. Drag out a row of blocks, then brush on a color. Tap <b>Play</b> to knock it down and <b>Keep building</b> to get it back. Save your favorites in <b>My Builds</b>.</p>
     <p class="safety">These are pretend tools. Always ask an adult to help with real tools.</p>
     <p class="footnote">No accounts or ads. Each browser saves its own players and builds. Read-aloud uses your device’s speech service.</p>
   </div>`,
@@ -353,9 +353,11 @@ function runWorkshop(id, practice) {
     screen = null;
   };
 }
-function runStudio() {
+function runStudio(play) {
+  if (view === 'studio') return screen.showTray(play);
   clear('studio', 'studio');
   screen = startStudio({ app, state, player, go, save, pop });
+  if (play) screen.showTray(true);
   cleanup = () => {
     screen?.destroy();
     screen = null;
@@ -389,7 +391,7 @@ function route() {
       if (player.designs[id]) return showcase(id, true);
       break;
     case 'free':
-      return runStudio();
+      return runStudio(val === 'play');
   }
   home();
 }

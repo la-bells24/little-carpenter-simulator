@@ -3,14 +3,18 @@ import {
   blockNames,
   side,
   place,
+  rowPlan,
   remove,
   highest,
+  stackAt,
+  topOf,
   studioParts,
   starters,
   cells,
   fitSquare,
 } from './blocks.js';
-import { palette } from './turntable.js';
+import { palette, spinButtons } from './turntable.js';
+import { ownToy, ownToyHelp } from './ownbuild.js';
 import { fx } from './audio.js';
 import { draw, finishes } from './render.js';
 import { calm, coach, hand, middle } from './hands.js';
@@ -25,24 +29,38 @@ export function startStudio({ app, player, go, save, pop }) {
     rotation = 0,
     yaw = 0.57,
     top = false,
-    erase = false;
+    tool = 'block';
   let map,
     parts,
+    play = null,
     hover = null,
     cursor = [3, 3],
+    layer = null, // Height picked with Page Up or Down. Otherwise work from the top.
     start = null,
     redraw,
-    held = null, // The block or brush in the player's hand.
-    landing = null, // Finishes the current fall at once.
-    press = null; // A press on the tray that can become a drag.
+    held = null, // A single block in the player's hand.
+    stroke = null, // A row, brush or eraser preview. Only release changes the desk.
+    landing = null; // Finishes the current fall at once.
   const undo = [],
     redo = [];
   const label = 'Drag a block onto the board, or tap a square.';
+  const rowTip = 'Drag across squares to build a row. Slide back to shorten it.';
+  const eraseTip = 'Tap a block or sweep across several to erase them.';
+  const tips = {
+    block: label,
+    row: rowTip,
+    erase: eraseTip,
+    paint: 'Pick a color and brush it over the blocks.',
+  };
+  const tip = () => tips[tool];
   app.innerHTML = `
    <header>
     <div class="row">${button('home', 'Home')}${button('studio-help', 'Free Build help', 'help')}</div>
     <h1 class="plaque">Free Build</h1>
-    <div class="row">${action('studio-save', icon('save') + 'Save')}</div>
+    <div class="row">
+      ${action('studio-save', icon('save') + '<span>Save</span>', '', 'aria-label="Save"')}
+      ${action('studio-play', icon('play') + 'Play')}
+    </div>
    </header>
    <section class="craft-space">
     <div class="building">
@@ -53,11 +71,13 @@ export function startStudio({ app, player, go, save, pop }) {
         <button class="disc look-down" data-action="studio-top" aria-label="Top view" aria-pressed="false">
           <svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.3" fill="none" class="ico" aria-hidden="true" stroke-linejoin="round"><path d="M3 7l9-5 9 5-9 5z" fill="currentColor"/><path d="M3 7v10l9 5 9-5V7M12 12v10"/></svg>
         </button>
+        <button class="disc add-row" data-action="studio-row" aria-label="Build a row" title="Build a row">Row</button>
+        ${button('studio-paint', 'Paint blocks', 'brush')}
         ${button('studio-erase', 'Eraser', 'erase')}
         ${button('studio-new', 'New build or template', 'plus')}
       </div>
       <div class="workplane">
-        <canvas class="board" tabindex="0" aria-label="Build here. Use the arrow keys to pick a square. Press Enter to place a piece, Delete to remove one, M to move one, C to paint one or R to turn the next one."></canvas>
+        <canvas class="board" tabindex="0" aria-label="Build here. Use the arrows to pick a square and Page Up or Down to pick a block in a stack. Enter adds a piece, M moves it and R turns it. Hold Space for a row, C to paint or Delete to erase as you move. Press T to play with your toy."></canvas>
         <svg class="tile-highlight" aria-hidden="true"></svg>
       </div>
       <p class="building-tip" role="status"></p>
@@ -88,20 +108,27 @@ export function startStudio({ app, player, go, save, pop }) {
   function buttons() {
     sel('undo').disabled = !undo.length;
     sel('redo').disabled = !redo.length;
-    sel('erase').setAttribute('aria-pressed', String(erase));
+    for (const name of ['row', 'paint', 'erase']) {
+      sel(name).setAttribute('aria-pressed', String(tool === name));
+    }
+    canvas.classList.toggle('drawing', tool !== 'block');
     sel('top').setAttribute('aria-pressed', String(top));
     sel('save').disabled = !desk.pieces.length;
+    sel('play').disabled = !desk.pieces.length;
     $('.counter').textContent =
       desk.pieces.length + (desk.pieces.length === 1 ? ' piece' : ' pieces');
     $$('.block', app).forEach((el) =>
-      el.setAttribute('aria-pressed', String(!erase && kind === +el.dataset.kind)),
+      el.setAttribute(
+        'aria-pressed',
+        String((tool === 'row' || tool === 'block') && kind === +el.dataset.kind),
+      ),
     );
     $$('.swatch', app).forEach((b) =>
       b.setAttribute('aria-pressed', String(color === +b.dataset.color)),
     );
   }
   function drawBlocks() {
-    $$('.block').forEach((btn, i) => {
+    $$('.block', kit).forEach((btn, i) => {
       draw($('canvas', btn), studioParts([[i, 3, 0, 3, rotation, color]]), {
         fill: 0.84,
         max: 118,
@@ -112,17 +139,22 @@ export function startStudio({ app, player, go, save, pop }) {
   const standing = () => held?.rest ?? desk.pieces;
   function drawBoard(fast = false) {
     if (!canvas.isConnected) return;
-    parts = studioParts(standing(), true);
-    map = draw(canvas, parts, {
-      // Keep the view still while a block is in the air.
-      frame: held?.frame,
+    // A preview must never pick its own blocks, or expose another layer
+    // to the eraser. Keep the original picking map and camera for the stroke.
+    const shown = studioParts(stroke?.preview ?? standing(), true);
+    const next = draw(canvas, shown, {
+      frame: stroke ? parts : held?.frame,
       yaw,
       pitch: top ? Math.PI / 2 : 0.64,
       fill: 0.88,
-      pick: true,
+      pick: !stroke,
       fast,
       max: fast ? 415 : 970,
     });
+    if (!stroke) {
+      parts = shown;
+      map = next;
+    }
     mark(hover);
   }
   function refresh() {
@@ -140,12 +172,13 @@ export function startStudio({ app, player, go, save, pop }) {
     if (part.tile) return { spot: part.tile };
     if (part.owner == null) return null;
     const [k, x, , z, rot] = standing()[part.owner];
-    const coords = cells(k, x, z, rot);
+    // Use the point on the actual face. A plank can span stacks of
+    // different heights and the board can be viewed at any angle.
+    const [px, , pz] = map.surface(a, b);
     let closest,
       dist = Infinity;
-    for (const [u, v] of coords) {
-      const [px, py] = map.percent([u - 3, highest(standing(), u, v).high - 0.35, v - 3]);
-      const d = Math.hypot(px / 100 - a, py / 100 - b);
+    for (const [u, v] of cells(k, x, z, rot)) {
+      const d = Math.hypot(u - 3 - px, v - 3 - pz);
       if (d < dist) {
         closest = [u, v];
         dist = d;
@@ -159,14 +192,25 @@ export function startStudio({ app, player, go, save, pop }) {
       highlight.innerHTML = '';
       return;
     }
-    const removing = erase && !held;
+    const mode = stroke?.type ?? tool;
+    const editing = !held && (hit.layer != null || mode === 'paint' || mode === 'erase');
     const [k, , , , r] = held?.piece ?? [kind, 0, 0, 0, rotation];
-    const [x, z] = removing ? hit.spot : fitSquare(k, hit.spot, r);
-    const { piece } = place(standing(), k, x, z, r, color);
-    const y = piece && !removing ? piece[2] : highest(standing(), x, z).high;
+    const [x, z] = editing ? hit.spot : fitSquare(k, hit.spot, r);
+    const target = editing && standing()[hit.index ?? highest(standing(), x, z).index];
+    const piece = !editing && place(standing(), k, x, z, r, color).piece;
+    const y = target ? topOf(target) : (hit.layer ?? piece?.[2] ?? highest(standing(), x, z).high);
     highlight.setAttribute('viewBox', '0 0 ' + map.width + ' ' + map.height);
-    const squares = removing ? [[x, z]] : cells(k, x, z, r);
-    const c = removing || !piece ? '#f83923' : '#06c6b0';
+    const squares = target
+      ? cells(target[0], target[1], target[3], target[4])
+      : editing
+        ? [[x, z]]
+        : cells(k, x, z, r);
+    const c =
+      editing && mode === 'paint'
+        ? finishes[color][1]
+        : mode === 'erase' || stroke?.error || (!editing && !piece) || (editing && !target)
+          ? '#f83923'
+          : '#06c6b0';
     highlight.innerHTML = squares
       .map(([a, b]) => {
         const corners = [
@@ -175,46 +219,40 @@ export function startStudio({ app, player, go, save, pop }) {
           [0.49, 0.49],
           [-0.49, 0.49],
         ];
-        const points = corners
-          .map(([i, j]) =>
+        const outline = (h) =>
+          corners.map(([i, j]) =>
             map
-              .project([a - 3 + i, y, b - 3 + j])
+              .project([a - 3 + i, h, b - 3 + j])
               .slice(0, 2)
               .join(','),
-          )
-          .join(' ');
-        return `<polygon fill="${c}" fill-opacity=".53" stroke="#fff" stroke-width="3" points="${points}"/>`;
+          );
+        const face = outline(y);
+        let box = '';
+        if (hit.layer != null && target && !top) {
+          const feet = outline(target[2]);
+          const lines = feet.map((at, i) => 'M' + at + 'L' + face[i]).join('');
+          box = `<path d="M${feet.join('L')}Z${lines}" stroke="#fff" stroke-width="2" fill="none"/>`;
+        }
+        return (
+          box +
+          `<polygon fill="${c}" fill-opacity=".53" stroke="#fff" stroke-width="3" points="${face.join(' ')}"/>`
+        );
       })
       .join('');
   }
-  function use(hit, removing = erase) {
+  function use(hit) {
     if (!hit) return;
-    let [x, z] = hit.spot;
-    let pieces, added;
-    if (removing) {
-      const index = hit.index ?? highest(desk.pieces, x, z).index;
-      if (index < 0) return note('Tap a block to remove it.');
-      pieces = remove(desk.pieces, index);
-      fx('hammer');
-      note('Block removed. Use Undo to put it back.');
-    } else {
-      [x, z] = fitSquare(kind, hit.spot, rotation);
-      const next = place(desk.pieces, kind, x, z, rotation, color);
-      if (next.error) {
-        fx('oops');
-        return note(next.error);
-      }
-      added = next.piece;
-      pieces = desk.pieces.concat([added]);
-      note('Drag a block to move it. Drag the board to look around.');
+    layer = null;
+    const [x, z] = fitSquare(kind, hit.spot, rotation);
+    const { piece: added, error } = place(desk.pieces, kind, x, z, rotation, color);
+    if (error) {
+      fx('oops');
+      return note(error);
     }
+    note(tool === 'row' ? rowTip : 'Drag a block to move it. Drag the board to look around.');
     record();
-    desk = { ...desk, pieces };
+    desk = { ...desk, pieces: desk.pieces.concat([added]) };
     cursor = [x, z];
-    if (!added) {
-      hover = null;
-      return refresh();
-    }
     const [left, top] = onScreen(base(added));
     const float = floating(added);
     float.move(left, top - float.unit * 1.2);
@@ -309,11 +347,11 @@ export function startStudio({ app, player, go, save, pop }) {
     note('Drop it on a square, or on the tray to put it away.');
   }
   // Pick the square under a point. Just past the edge counts as the edge.
-  function squareAt(x, y) {
+  function squareAt(x, y, reach = held.float.unit) {
     const hit = locate({ clientX: x, clientY: y });
     if (hit) return hit;
     let near = null,
-      dist = held.float.unit;
+      dist = reach;
     for (let u = 0; u < side; u++)
       for (let v = 0; v < side; v++) {
         const [a, b] = onScreen([u - 3, 0, v - 3]);
@@ -331,14 +369,14 @@ export function startStudio({ app, player, go, save, pop }) {
       e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom
     );
   };
+  function fingerLift(e) {
+    if (e.pointerType === 'mouse') return 0;
+    return Math.min(46, Math.hypot(e.clientX - start.x, e.clientY - start.y));
+  }
   function carry(e) {
     held.last = e;
-    // Slide the block out from under a finger as it starts to move.
-    const reach = Math.hypot(e.clientX - start.x, e.clientY - start.y);
-    const up = e.pointerType === 'mouse' ? 0 : Math.min(46, reach);
     const x = e.clientX + held.off[0],
-      y = e.clientY + held.off[1] - up;
-    if (held.brush) return paintAt(x, y);
+      y = e.clientY + held.off[1] - fingerLift(e);
     const tray = overTray(e);
     $('.kit').classList.toggle('put-away', tray && held.index >= 0);
     held.float.move(x, y - held.float.unit * 0.25);
@@ -349,22 +387,19 @@ export function startStudio({ app, player, go, save, pop }) {
     cancelAnimationFrame(held.redraw);
     app.classList.remove('carrying');
     $('.kit').classList.remove('put-away');
-    held.brush?.destroy();
     const last = held;
     held = null;
     return last;
   }
   function putBack(text = 'Back where it was.') {
-    if (held.brush) return donePainting();
     const { float, home, index } = release();
     mark(null);
-    note(index < 0 ? label : text);
+    note(index < 0 ? tip() : text);
     if (home) return fly(float, home, 150, () => drawBoard());
     float.el.remove();
     drawBoard();
   }
   function drop() {
-    if (held.brush) return donePainting();
     const { piece, index, hit, rest, last } = held;
     if (!hit) {
       if (index < 0 || !last || !overTray(last)) return putBack();
@@ -389,7 +424,7 @@ export function startStudio({ app, player, go, save, pop }) {
       desk = { ...desk, pieces: rest.concat([next.piece]) };
     }
     cursor = [x, z];
-    note('Drag a block to move it. Drag the board to look around.');
+    note(tool === 'row' ? rowTip : 'Drag a block to move it. Drag the board to look around.');
     land(float, next.piece);
   }
   function turnBlock() {
@@ -397,7 +432,10 @@ export function startStudio({ app, player, go, save, pop }) {
     else if (held.piece) {
       const { float, piece } = held;
       piece[4] = (piece[4] + 1) % 4;
-      if (held.index < 0) rotation = piece[4];
+      if (held.index < 0) {
+        rotation = piece[4];
+        drawBlocks();
+      }
       held.float = floating(piece);
       held.float.move(...float.at);
       float.el.remove();
@@ -405,151 +443,242 @@ export function startStudio({ app, player, go, save, pop }) {
     }
     fx();
   }
-  // A color from the tray is a loaded brush. It paints every block it touches.
+  // Build, paint and erase on a preview of the desk. The picking map and
+  // original pieces stay fixed until the hand comes up.
+  function beginStroke(type, from, key) {
+    mark(null);
+    stroke = { type, from, key, layer, touched: new Set() };
+    if (type === 'row') layer = null;
+    if (type === 'paint' && !key) {
+      stroke.brush = hand('brush');
+      dye($('img, canvas', stroke.brush.el), color);
+    }
+  }
+  function showRow(spot) {
+    if (String(spot) === String(stroke.to)) return;
+    stroke.to = spot;
+    const plan = spot && rowPlan(desk.pieces, kind, stroke.from, spot, rotation, color);
+    stroke.preview = plan?.added && desk.pieces.concat(plan.added);
+    stroke.error = plan?.error;
+    mark(plan?.blocked ? { spot: plan.blocked } : null);
+    if (plan?.added) {
+      const n = plan.added.length;
+      note(n + (n === 1 ? ' piece' : ' pieces') + ' · Let go to build.');
+      fx('tick');
+    } else note(plan?.error || 'Move back onto the board to build.');
+    schedule();
+  }
+  function touchPiece(index) {
+    const { type, touched } = stroke;
+    if (index == null || index < 0 || touched.has(index)) return;
+    if (type === 'paint' && desk.pieces[index][5] === color) return;
+    touched.add(index);
+  }
+  function showSweep(before) {
+    const { type, touched } = stroke;
+    if (touched.size === before) return;
+    if (type === 'paint') {
+      stroke.preview = desk.pieces.map((p, i) => (touched.has(i) ? [...p.slice(0, 5), color] : p));
+      fx('paint');
+    } else {
+      // Leave the pieces above the cut in place until the player lets go.
+      stroke.preview = desk.pieces.filter((_, i) => !touched.has(i));
+      fx('hammer', 0.55);
+    }
+    note(
+      (type === 'paint' ? 'Painting ' : 'Erasing ') +
+        touched.size +
+        (touched.size === 1 ? ' piece.' : ' pieces.'),
+    );
+    schedule();
+  }
+  function sweepTo(x, y) {
+    stroke.brush?.move(x, y);
+    const { touched, previous = [x, y] } = stroke;
+    const before = touched.size;
+    const rect = canvas.getBoundingClientRect();
+    const dx = x - previous[0],
+      dy = y - previous[1];
+    // Sample the path, even when a fast swipe produces just two events.
+    const spacing = Math.max(1, (map.scale * rect.width) / map.width / 10);
+    const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / spacing));
+    for (let i = 1; i <= steps; i++) {
+      const a = (previous[0] + (dx * i) / steps - rect.left) / rect.width;
+      const b = (previous[1] + (dy * i) / steps - rect.top) / rect.height;
+      if (a >= 0 && a < 1 && b >= 0 && b < 1) touchPiece(parts[map.pick(a, b)]?.owner);
+    }
+    stroke.previous = [x, y];
+    showSweep(before);
+    if (stroke.brush && touched.size > before) burst(x, y, 4, [finishes[color][1]]);
+  }
+  function updateStroke(e) {
+    const { clientX: x, clientY: y } = e;
+    if (stroke.type === 'row') {
+      const unit = (map.scale * canvas.clientWidth) / map.width;
+      return showRow(squareAt(x, y, unit * 0.65)?.spot);
+    }
+    sweepTo(x, y - (start.target !== canvas ? fingerLift(e) : 0));
+  }
+  function strokeAtCursor() {
+    if (stroke.type === 'row') return showRow(cursor);
+    const before = stroke.touched.size;
+    const hit = cursorHit();
+    touchPiece(hit.index);
+    showSweep(before);
+    mark(hit);
+  }
+  function endStroke(keep) {
+    cancelAnimationFrame(redraw);
+    const { type, touched, preview, brush, key, from, layer: before, error } = stroke;
+    brush?.destroy();
+    stroke = null;
+    mark(null);
+    if (!keep || !preview) {
+      if (key && !keep) {
+        cursor = from;
+        layer = before;
+      }
+      drawBoard();
+      if (!keep) note('Canceled. Your build is unchanged.');
+      else if (type === 'row') note(error || tip());
+      else note(type === 'erase' ? eraseTip : 'Try brushing a block with a different color.');
+    } else {
+      const pieces = type === 'erase' ? remove(desk.pieces, ...touched) : preview;
+      if (type !== 'paint') layer = null;
+      record();
+      desk = { ...desk, pieces };
+      if (type === 'row') {
+        const [, x, , z] = pieces.at(-1);
+        cursor = [x, z];
+        fx('fit');
+        note(tool === 'row' ? rowTip : 'Hold Space and move to build another row.');
+      } else
+        note(
+          type === 'paint'
+            ? 'Painted! Use Undo to change it back.'
+            : 'Erased. Use Undo to put it back.',
+        );
+      refresh();
+    }
+    if (key && document.activeElement === canvas) mark(cursorHit());
+  }
   function dip(c) {
     color = c;
-    erase = false;
-    const brush = hand('brush');
-    dye($('img, canvas', brush.el), c);
-    held = { brush, off: [0, 0], strokes: 0 };
-    app.classList.add('carrying');
+    if (tool === 'erase') tool = 'block';
+    beginStroke('paint');
     drawBlocks();
     buttons();
     note('Brush the color over the blocks.');
-  }
-  function paint(index) {
-    if (index == null || index < 0 || desk.pieces[index][5] === color) return false;
-    desk = {
-      ...desk,
-      pieces: desk.pieces.map((p, i) => (i === index ? [...p.slice(0, 5), color] : p)),
-    };
-    fx('paint');
-    return true;
-  }
-  function paintAt(x, y) {
-    held.brush.move(x, y);
-    const index = locate({ clientX: x, clientY: y })?.index;
-    const before = desk;
-    if (!paint(index)) return;
-    // One Undo takes back the whole stroke.
-    if (!held.strokes++) {
-      const after = desk;
-      desk = before;
-      record();
-      desk = after;
-    }
-    burst(x, y, 4, [finishes[color][1]]);
-    buttons();
-    persist();
-    schedule();
-  }
-  function donePainting() {
-    const { strokes } = release();
-    cancelAnimationFrame(redraw);
-    note(strokes ? 'Painted! Use Undo to change it back.' : 'Brush the color over a block.');
-    refresh();
   }
   function schedule() {
     cancelAnimationFrame(redraw);
     redraw = requestAnimationFrame(() => drawBoard(true));
   }
-  canvas.onpointerdown = (e) => {
-    if (!e.isPrimary || e.button !== 0) return;
-    if (held) putBack();
-    landing?.();
-    canvas.setPointerCapture(e.pointerId);
-    start = { x: e.clientX, y: e.clientY, yaw, hit: locate(e) };
-    mark(start.hit);
-  };
-  canvas.onpointermove = (e) => {
-    if (!e.isPrimary || press) return;
-    if (!start) {
-      if (held) return;
-      const hit = landing ? null : locate(e);
-      canvas.classList.toggle('movable', !erase && hit?.index != null);
-      mark(hit);
-      return;
+  const kit = $('.kit');
+  const listening = new AbortController();
+  const listen = (type, run, capture = false) =>
+    addEventListener(type, run, { capture, signal: listening.signal });
+
+  // One active hand, whether it started on the board or in the tray.
+  let dragged;
+  function cancelGesture() {
+    const active = start;
+    start = null;
+    if (active?.target.hasPointerCapture(active.id)) active.target.releasePointerCapture(active.id);
+    if (stroke) return endStroke(false);
+    if (held) return putBack();
+    if (active) {
+      cancelAnimationFrame(redraw);
+      mark(null);
+      drawBoard();
     }
-    if (!start.moved && Math.hypot(start.x - e.clientX, start.y - e.clientY) > 7) {
+  }
+  function begin(e, target) {
+    if (!target || !e.isPrimary || e.button !== 0 || start) return;
+    cancelGesture();
+    layer = null;
+    landing?.();
+    dragged = null;
+    target.setPointerCapture(e.pointerId);
+    start = { x: e.clientX, y: e.clientY, id: e.pointerId, target, yaw };
+    if (target !== canvas) return;
+    start.hit = locate(e);
+    if (tool === 'paint' || tool === 'erase' || (tool === 'row' && start.hit)) {
+      beginStroke(tool, start.hit?.spot);
+      updateStroke(e);
+    } else mark(start.hit);
+  }
+  canvas.onpointerdown = (e) => begin(e, canvas);
+  kit.addEventListener('pointerdown', (e) => begin(e, e.target.closest('.block, .swatch')));
+  kit.addEventListener('click', (e) => {
+    // Releasing pointer capture on a tray button can also generate a click.
+    if (e.detail && dragged && dragged === e.target.closest('.block, .swatch')) e.stopPropagation();
+  });
+  canvas.onpointermove = (e) => {
+    if (!e.isPrimary || start || held || stroke) return;
+    const hit = landing ? null : locate(e);
+    canvas.classList.toggle('movable', tool === 'block' && hit?.index != null);
+    mark(hit);
+  };
+  canvas.onpointerleave = () => {
+    if (!start && !held && !stroke) mark(null);
+  };
+  function move(e) {
+    if (stroke) return updateStroke(e);
+    if (!start.moved) {
+      if (Math.hypot(start.x - e.clientX, start.y - e.clientY) < 8) return;
       start.moved = true;
+      const el = start.target;
       const index = start.hit?.index;
-      if (!erase && index != null) {
+      if (el !== canvas) {
+        dragged = el;
+        if (el.matches('.swatch')) {
+          dip(+el.dataset.color);
+          return updateStroke(e);
+        }
+        if (tool !== 'row') tool = 'block';
+        kind = +el.dataset.kind;
+        buttons();
+        lift([kind, 3, 0, 3, rotation, color]);
+        note('Drop it on a square.');
+      } else if (index != null) {
         lift([...desk.pieces[index]], index);
         held.off = [held.home[0] - start.x, held.home[1] - start.y];
       }
     }
     if (held) carry(e);
-    else if (start.moved) {
+    else {
       mark(null);
       yaw = start.yaw + ((start.x - e.clientX) * 5) / canvas.clientWidth;
       schedule();
     }
-  };
-  canvas.onpointerleave = () => {
-    if (!start && !held) mark(null);
-  };
-  canvas.onpointerup = (e) => {
-    if (!start || !e.isPrimary || press) return;
-    cancelAnimationFrame(redraw);
-    const { moved, hit } = start;
-    if (held) {
-      carry(e);
-      drop();
-    } else if (moved) drawBoard();
-    else use(hit);
-    start = null;
-  };
-  canvas.onlostpointercapture = canvas.onpointercancel = () => {
-    if (!start) return;
-    start = null;
-    if (held) return putBack();
-    mark(null);
-    drawBoard();
-  };
-
-  // Drag a block or a color out of the tray. A short press is still a tap.
-  const kit = $('.kit');
-  const listening = new AbortController();
-  const listen = (type, run, capture = false) =>
-    addEventListener(type, run, { capture, signal: listening.signal });
-  kit.addEventListener('pointerdown', (e) => {
-    const el = e.target.closest('.block, .swatch');
-    if (!el || !e.isPrimary || e.button !== 0) return;
-    if (held) putBack();
-    press = { el, id: e.pointerId };
-    start = { x: e.clientX, y: e.clientY };
-  });
+  }
   listen('pointermove', (e) => {
-    if (!press || e.pointerId !== press.id) return;
-    if (!held) {
-      if (Math.hypot(e.clientX - start.x, e.clientY - start.y) < 8) return;
-      landing?.();
-      const { el } = press;
-      if (el.matches('.swatch')) dip(+el.dataset.color);
-      else {
-        erase = false;
-        kind = +el.dataset.kind;
-        buttons();
-        lift([kind, 3, 0, 3, rotation, color]);
-        note('Drop it on a square.');
-      }
-    }
-    carry(e);
+    if (e.pointerId === start?.id) move(e);
   });
-  const letGo = (e) => {
-    if (!press || e.pointerId !== press.id) return;
-    press = null;
-    if (held && e.type === 'pointerup') drop();
-    else if (held) putBack();
+  listen('pointerup', (e) => {
+    if (e.pointerId !== start?.id) return;
+    // A quick flick can reach its last square only on pointerup.
+    move(e);
+    const { moved, hit, target } = start;
     start = null;
-  };
-  listen('pointerup', letGo);
-  listen('pointercancel', letGo);
+    cancelAnimationFrame(redraw);
+    if (stroke) endStroke(true);
+    else if (held) drop();
+    else if (moved) drawBoard();
+    else if (target === canvas) use(hit);
+  });
+  for (const type of ['pointercancel', 'lostpointercapture'])
+    listen(type, (e) => {
+      if (start?.id === e.pointerId && e.target === start.target) cancelGesture();
+    });
+  for (const type of ['blur', 'pagehide', 'resize']) listen(type, cancelGesture);
+
   // Tap with a second finger, or press R, to turn the block in the air.
   listen(
     'pointerdown',
     (e) => {
-      if (!held?.piece || e.isPrimary) return;
+      if (!held || e.isPrimary) return;
       e.stopPropagation();
       turnBlock();
     },
@@ -558,12 +687,23 @@ export function startStudio({ app, player, go, save, pop }) {
   listen(
     'keydown',
     (e) => {
-      if (!held || held.key) return;
-      if (e.key === 'Escape') {
-        press = start = null;
-        putBack();
-      } else if (e.key.toLowerCase() === 'r') turnBlock();
-      else return;
+      if (panel.open) return;
+      const k = e.key.toLowerCase();
+      if (play) {
+        if (k !== 'escape') return;
+        keepBuilding();
+      } else if (k === 'escape' && (start || held || stroke)) cancelGesture();
+      else if (k === 'escape' && layer != null && e.target === canvas) {
+        layer = null;
+        mark(cursorHit());
+        note(tip());
+      } else if (start && k === 'r' && held) turnBlock();
+      else if (start || held || stroke) return;
+      else if ((e.ctrlKey || e.metaKey) && !e.altKey && k === 'z') {
+        const button = sel(e.shiftKey ? 'redo' : 'undo');
+        if (!button.disabled) button.click();
+        if (document.activeElement === canvas) mark({ spot: cursor });
+      } else return;
       e.preventDefault();
       e.stopPropagation();
     },
@@ -573,18 +713,51 @@ export function startStudio({ app, player, go, save, pop }) {
   for (const el of [canvas, $('.block-tray'), $('.studio-swatches')])
     el.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
 
-  // Move the block over the square chosen with the arrow keys.
+  // Keyboard focus normally sits on the top piece of a stack.
+  function cursorHit() {
+    if (layer == null) return { spot: cursor, index: highest(desk.pieces, ...cursor).index };
+    // When painting or erasing sideways below the top, skip gaps instead
+    // of picking a different layer on a neighboring stack.
+    const index = stackAt(desk.pieces, ...cursor).find((i) => {
+      const piece = desk.pieces[i];
+      return piece[2] <= layer && layer < topOf(piece);
+    });
+    return { spot: cursor, layer, index: index ?? -1 };
+  }
+  function pickLayer(delta) {
+    const stack = stackAt(desk.pieces, ...cursor);
+    if (!stack.length) return note('There’s no block on this square.');
+    const current = stack.indexOf(cursorHit().index);
+    // A sideways stroke can pass through a gap below a bridge.
+    let next = current + delta;
+    if (current < 0) {
+      const below = stack.findLastIndex((i) => topOf(desk.pieces[i]) <= layer);
+      next = below + (delta > 0 ? 1 : 0);
+    }
+    const i = clamp(next, 0, stack.length - 1);
+    const [kind, , base, , , paint] = desk.pieces[stack[i]];
+    layer = base;
+    if (stroke) return strokeAtCursor();
+    mark(cursorHit());
+    note(
+      `${finishes[paint][0]} ${blockNames[kind].toLowerCase()} · ${i + 1} of ${stack.length} from the bottom.`,
+    );
+    fx('tick');
+  }
   function carryToCursor() {
     held.hit = { spot: cursor };
     mark(held.hit);
     const [k, , , , r] = held.piece;
     const [x, z] = fitSquare(k, cursor, r);
-    const [left, y] = onScreen([x - 3, highest(held.rest, x, z).high, z - 3]);
+    const { piece } = place(held.rest, k, x, z, r, held.piece[5]);
+    const height = piece?.[2] ?? highest(held.rest, x, z).high;
+    const [left, y] = onScreen([x - 3, height, z - 3]);
     held.float.move(left, y - held.float.unit * 0.6);
   }
   function command(key) {
-    const { index } = highest(standing(), ...cursor);
+    const { index } = cursorHit();
     if (key === 'r') {
+      layer = null;
       turnBlock();
       if (held) carryToCursor();
       else {
@@ -594,52 +767,64 @@ export function startStudio({ app, player, go, save, pop }) {
       }
     } else if (held) {
       if (key === 'm') drop();
-      else if (key === 'escape') putBack();
     } else if (index < 0) note('There’s no block on this square.');
     else if (key === 'm') {
+      layer = null;
       lift([...desk.pieces[index]], index);
       held.key = true;
       cursor = [held.piece[1], held.piece[3]];
       cancelAnimationFrame(held.redraw);
       drawBoard();
       carryToCursor();
-      note('Use the arrow keys to move it. Press Enter to set it down or Esc to put it back.');
-    } else if (key === 'c') {
-      const before = desk;
-      if (!paint(index)) return note('That block is already this color.');
-      const after = desk;
-      desk = before;
-      record();
-      desk = after;
-      refresh();
-      mark({ spot: cursor });
-      note('Painted! Use Undo to change it back.');
+      note('Use arrows to move. Enter to place. Esc to cancel.');
     }
   }
+  canvas.onkeyup = (e) => {
+    if (stroke?.key === e.key.toLowerCase()) {
+      e.preventDefault();
+      endStroke(true);
+    }
+  };
   canvas.onkeydown = (e) => {
+    if (start || e.ctrlKey || e.metaKey || e.altKey) return;
     const { key } = e;
     landing?.();
     const letter = key.toLowerCase();
-    if (
-      !(e.ctrlKey || e.metaKey || e.altKey) &&
-      (['m', 'r', 'c'].includes(letter) || (held?.key && key === 'Escape'))
-    ) {
+    if (!key.startsWith('Arrow')) {
+      if (key === 'Tab') return;
+      if (!held && stroke?.type !== 'row' && (key === 'PageUp' || key === 'PageDown')) {
+        e.preventDefault();
+        return pickLayer(key === 'PageUp' ? 1 : -1);
+      }
+      if (stroke) {
+        e.preventDefault();
+        return;
+      }
+      if (letter === 't' && !held && !e.repeat) return tryBuild();
+      if (!['m', 'r', 'c', 'enter', ' ', 'delete', 'backspace'].includes(letter)) return;
       e.preventDefault();
-      e.stopPropagation();
-      return command(letter);
+      if (e.repeat) return;
+      if (letter === 'm' || letter === 'r') return command(letter);
+      if (held) {
+        if (key === 'Enter' || key === ' ') drop();
+        return;
+      }
+      if (key === 'Enter' && (tool === 'block' || tool === 'row')) {
+        use({ spot: cursor });
+        mark({ spot: cursor });
+        return;
+      }
+      const type =
+        letter === 'c'
+          ? 'paint'
+          : ['delete', 'backspace'].includes(letter)
+            ? 'erase'
+            : tool === 'block'
+              ? 'row'
+              : tool;
+      beginStroke(type, cursor, letter);
+      return strokeAtCursor();
     }
-    if (held?.key && ['Enter', ' '].includes(key)) {
-      e.preventDefault();
-      return drop();
-    }
-    if (held && !key.startsWith('Arrow')) return;
-    if (['Enter', ' ', 'Delete', 'Backspace'].includes(key)) {
-      e.preventDefault();
-      use({ spot: cursor }, erase || ['Delete', 'Backspace'].includes(key));
-      mark({ spot: cursor });
-      return;
-    }
-    if (!key.startsWith('Arrow')) return;
     e.preventDefault();
     const a = Math.round(yaw / (Math.PI / 2)) * (Math.PI / 2);
     const dx = key === 'ArrowRight' ? 1 : key === 'ArrowLeft' ? -1 : 0;
@@ -648,6 +833,8 @@ export function startStudio({ app, player, go, save, pop }) {
       clamp(cursor[0] + Math.round(dx * Math.cos(a) + dz * Math.sin(a)), 0, side - 1),
       clamp(cursor[1] + Math.round(dz * Math.cos(a) - dx * Math.sin(a)), 0, side - 1),
     ];
+    if (stroke) return strokeAtCursor();
+    layer = null;
     if (held) carryToCursor();
     else mark({ spot: cursor });
     note(
@@ -655,15 +842,21 @@ export function startStudio({ app, player, go, save, pop }) {
         (cursor[0] + 1) +
         ', ' +
         (cursor[1] + 1) +
-        (held ? '. Press Enter to set it down.' : '. Press Enter to place or Delete to remove.'),
+        (held
+          ? '. Press Enter to set it down.'
+          : tool === 'paint'
+            ? '. Hold Space to paint.'
+            : tool === 'erase'
+              ? '. Hold Space to erase.'
+              : '. Enter adds a piece. Hold Space for a row.'),
     );
   };
   canvas.onfocus = () => {
-    if (!start && !held) mark({ spot: cursor });
+    if (!start && !held && !stroke) mark(cursorHit());
   };
   canvas.onblur = () => {
-    if (held?.key) putBack();
-    else if (!held) mark(null);
+    if (held?.key || stroke?.key) cancelGesture();
+    if (!held && !stroke) mark(null);
   };
   function help() {
     pop(
@@ -671,11 +864,13 @@ export function startStudio({ app, player, go, save, pop }) {
       `<div class="help">
       <p>Drag a block onto the board, or choose one and tap a square. Set it on top of another to build higher.</p>
       <p>Drag a placed block to move it. Drop it on the tray to put it away. Other pieces will drop onto what’s left.</p>
-      <p>Drag a color over the build to paint it.</p>
+      <p>Choose <b>Row</b> and drag across squares. Slide back to shorten the row. Let go to build. Choose <b>Row</b> again to move blocks.</p>
+      <p>Drag a color onto the blocks, or choose the brush to start painting right on the board. Sweep the eraser over blocks to remove them. One Undo takes back a whole stroke.</p>
       <p>Drag an empty square to see the other side. Use <b>Turn block</b>, or tap with a second finger, to turn a block before you set it down.</p>
       <p>Use the <b>+</b> button to start fresh or try a ready-made design.</p>
+      <p>Press <b>Play</b> or T to try your toy. Knock it down, then press <b>Keep building</b> or Esc to get your work back.</p>
       <p>Press <b>Save</b> to add a toy to My Builds. Keep up to 12 toys per player.</p>
-      <p class="footnote">On a keyboard, use the arrow keys on the board. Enter places a piece and Delete removes it. M moves it, C paints it and R turns the next one.</p>
+      <p class="footnote">On a keyboard, use the arrows to pick a square. Page Down and Page Up pick a block in a stack. Enter adds a piece, M moves it and R turns it. Hold Space for a row, C to paint or Delete to erase as you move. Esc cancels. Use Ctrl or Command with Z to undo, and add Shift to redo.</p>
     </div>`,
     );
   }
@@ -733,7 +928,69 @@ export function startStudio({ app, player, go, save, pop }) {
     note('Saved “' + name + '” in My Builds. You can keep building.');
     burst(innerWidth * 0.45, innerHeight * 0.4, 32);
   }
+  // Park the working board, including the cursor, tools and both history
+  // stacks. Only the temporary physics bodies ever move in the play tray.
+  const bench = [...app.children];
+  function tryBuild() {
+    if (!desk.pieces.length) return note('Add a block to play with your toy.');
+    history.pushState({ studioPlay: true }, '', '#free/play');
+    showTray(true);
+  }
+  function keepBuilding() {
+    // A direct link to the tray has no preceding studio history entry.
+    if (history.state?.studioPlay) return history.back();
+    history.replaceState(null, '', '#free');
+    showTray(false);
+  }
+  function showTray(open) {
+    if (open && !desk.pieces.length) {
+      history.replaceState(null, '', '#free');
+      return;
+    }
+    if (open === !!play) return;
+    if (!open) {
+      play.destroy();
+      play = null;
+      app.className = 'studio';
+      app.replaceChildren(...bench);
+      resize.observe(canvas);
+      drawBoard();
+      drawBlocks();
+      canvas.focus({ preventScroll: true });
+      note(tip());
+      fx();
+      return;
+    }
+    cancelGesture();
+    landing?.();
+    if (panel.open) panel.close();
+    stopCoach();
+    cancelAnimationFrame(redraw);
+    resize.disconnect();
+    mark(null);
+    app.className = 'showcase';
+    app.innerHTML = `
+      <header>
+        ${button('studio-back', 'Back to Free Build', 'back')}
+        <h1 class="plaque">Play time</h1>
+      </header>
+      <div class="exhibit">
+        <div class="toy-view">
+          <canvas aria-label="${ownToyHelp('Your build')} Press Esc to keep building."></canvas>
+          ${spinButtons()}
+        </div>
+        <div class="exhibit-note paper">
+          <p>Flick the ball or pull out a block.</p>
+          ${action('studio-back', icon('edit') + 'Keep building')}
+        </div>
+      </div>`;
+    const toy = $('.toy-view canvas', app);
+    play = ownToy(toy, desk.pieces, yaw);
+    toy.focus({ preventScroll: true });
+    fx();
+  }
   const resize = new ResizeObserver(() => {
+    if (!canvas.isConnected) return;
     drawBoard();
     drawBlocks();
   });
@@ -746,17 +1003,26 @@ export function startStudio({ app, player, go, save, pop }) {
     ? noop
     : coach(app, 'drag', () => [...middle($('.block canvas')), ...onScreen([0, 0, 0])]);
   return {
+    showTray,
     destroy() {
+      play?.destroy();
       stopCoach();
       listening.abort();
       landing = null;
-      if (held) release().float?.el.remove();
+      stroke?.brush?.destroy();
+      if (held) release().float.el.remove();
       $$('.held-block').forEach((el) => el.remove());
       resize.disconnect();
       cancelAnimationFrame(redraw);
     },
     action(act, el) {
-      if (held) putBack();
+      if (play) {
+        if (act === 'studio-back') keepBuilding();
+        else if (act === 'turn-left' || act === 'turn-right')
+          play.turn(act === 'turn-left' ? 0.45 : -0.45);
+        return;
+      }
+      cancelGesture();
       landing?.();
       switch (act) {
         case 'studio-help':
@@ -767,25 +1033,30 @@ export function startStudio({ app, player, go, save, pop }) {
           return go('builds/free');
         case 'studio-save':
           return saveDialog();
+        case 'studio-play':
+          return tryBuild();
         case 'studio-replace':
           return saveForm(+el.dataset.which, false);
         case 'studio-copy':
           return store(-1);
         case 'studio-start':
+          layer = null;
           record();
           desk = { ...(starters[+el.dataset.which] || { pieces: [], name: '' }), slot: -1 };
           panel.close();
-          erase = false;
+          tool = 'block';
           note(label);
           break;
         case 'studio-undo':
           if (!undo.length) return;
+          layer = null;
           redo.push(desk);
           desk = undo.pop();
           note('Undone.');
           break;
         case 'studio-redo':
           if (!redo.length) return;
+          layer = null;
           undo.push(desk);
           desk = redo.pop();
           note('Put back.');
@@ -797,33 +1068,41 @@ export function startStudio({ app, player, go, save, pop }) {
           top = !top;
           yaw = top ? 0 : 0.57;
           break;
-        case 'studio-erase':
-          erase = !erase;
-          note(erase ? 'Tap a piece to remove it. Tap the eraser again to build.' : label);
+        case 'studio-row':
+        case 'studio-paint':
+        case 'studio-erase': {
+          const next = act.slice('studio-'.length);
+          tool = next === tool ? 'block' : next;
+          note(tip());
           buttons();
+          fx();
           return;
+        }
         case 'studio-part':
-          erase = false;
+          if (tool !== 'row') tool = 'block';
           kind = +el.dataset.kind;
           note(
-            blockNames[kind] +
-              (cells(kind, 3, 3, rotation).length > 1
-                ? ' selected. It covers three squares.'
-                : ' selected. Tap the board to place it.'),
+            tool === 'row'
+              ? rowTip
+              : blockNames[kind] +
+                  (cells(kind, 3, 3, rotation).length > 1
+                    ? ' selected. It covers three squares.'
+                    : ' selected. Tap the board to place it.'),
           );
           buttons();
           fx();
           return;
         case 'studio-color':
-          erase = false;
+          if (tool === 'erase') tool = 'block';
           color = +el.dataset.color;
+          note(tip());
           drawBlocks();
           buttons();
           fx('paint');
           return;
         case 'studio-rotate':
           turnBlock();
-          erase = false;
+          if (tool !== 'row') tool = 'block';
           drawBlocks();
           buttons();
           note('Turned the next block a quarter turn.');

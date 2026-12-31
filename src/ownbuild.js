@@ -2,7 +2,7 @@
 // out by hand and put everything back with one button. The saved design never
 // changes.
 import { $, action, icon, burst, clamp } from './ui.js';
-import { cells, studioParts } from './blocks.js';
+import { blockNames, cells, studioParts } from './blocks.js';
 import { builder, orient } from './geometry.js';
 import { turntable } from './turntable.js';
 import { bodiesFor } from './solids.js';
@@ -17,7 +17,7 @@ let learned = false; // The small hand stops once the player has thrown a ball.
 
 export const ownToyHelp = (name) =>
   `${name}. Turn it with a drag or the arrow keys. Press Enter to throw the ball. ` +
-  'Press N to choose a block and P to pull it out.';
+  'Press N to choose the next block, Shift and N to go back, or P to pull it out.';
 
 // A shallow tray with room around the build for a ball and falling blocks.
 function trayFor(pieces) {
@@ -75,7 +75,7 @@ function ride(part, b) {
   });
 }
 
-export function ownToy(canvas, pieces) {
+export function ownToy(canvas, pieces, initialYaw = 0.5) {
   const media = matchMedia('(prefers-reduced-motion: reduce)');
   const calm = () => document.body.classList.contains('calm') || media.matches;
   canvas.parentElement.insertAdjacentHTML(
@@ -248,6 +248,7 @@ export function ownToy(canvas, pieces) {
   }
   function rebuild() {
     fx();
+    reset();
     drop();
     flight = null;
     chosen = -1;
@@ -284,6 +285,7 @@ export function ownToy(canvas, pieces) {
   const heart = () =>
     chosen >= 0 ? [...blocks[chosen].p] : [middle[0], Math.max(radius, top * 0.55), middle[1]];
   function throwBall() {
+    if (held) return;
     launch(heart(), 14);
   }
   // A point of the screen on an upright sheet of glass through the build.
@@ -352,13 +354,17 @@ export function ownToy(canvas, pieces) {
 
   // The keyboard way.
   const keys = (e) => {
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || held) return;
     const k = e.key.toLowerCase();
     if (k === 'enter' || k === ' ') {
       e.preventDefault();
       if (!e.repeat) throwBall();
     } else if (k === 'n' && blocks.length) {
-      chosen = (chosen + 1) % blocks.length;
+      chosen = e.shiftKey
+        ? (chosen <= 0 ? blocks.length : chosen) - 1
+        : (chosen + 1) % blocks.length;
+      score.textContent =
+        blockNames[pieces[chosen][0]] + ' ' + (chosen + 1) + ' of ' + blocks.length;
       fx('tick');
       if (!raf) paint(false);
     } else if (k === 'p' && chosen >= 0 && !flight) {
@@ -375,7 +381,7 @@ export function ownToy(canvas, pieces) {
 
   viewer = turntable(canvas, [...tray, ...rides.map((r) => r())], {
     pick: true,
-    yaw: 0.5,
+    yaw: initialYaw,
     pitch: 0.42,
     fill: 0.96,
     grab,
@@ -384,7 +390,7 @@ export function ownToy(canvas, pieces) {
   });
   // Leave some air above the build for flying blocks.
   viewer.frame([[middle[0], top + 1.5, middle[1]]], {});
-  follow(canvas, {
+  const reset = follow(canvas, {
     down: () => !!held,
     move(e) {
       if (!held) return;
@@ -441,6 +447,17 @@ export function ownToy(canvas, pieces) {
       run();
     },
   });
+  function interrupt() {
+    if (!held) return;
+    reset();
+    drop();
+    // Settle anything in the air without interpreting the interruption as a throw.
+    if (ballAway || awake()) run();
+  }
+  canvas.addEventListener('lostpointercapture', interrupt);
+  addEventListener('blur', interrupt);
+  addEventListener('pagehide', interrupt);
+  addEventListener('resize', interrupt);
   canvas.addEventListener('keydown', keys);
   canvas.addEventListener('pointermove', hover);
   $('[data-action="throw-ball"]', bar).onclick = throwBall;
@@ -461,6 +478,12 @@ export function ownToy(canvas, pieces) {
     // The picture shows the build as it was made.
     snapshot: () => ({ ...viewer.snapshot(), parts: wood }),
     destroy() {
+      removeEventListener('blur', interrupt);
+      removeEventListener('pagehide', interrupt);
+      removeEventListener('resize', interrupt);
+      canvas.removeEventListener('lostpointercapture', interrupt);
+      reset();
+      drop();
       cancelAnimationFrame(raf);
       clearTimeout(rest);
       stopCoach();
