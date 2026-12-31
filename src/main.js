@@ -52,7 +52,9 @@ function clear(next, cls = '') {
   app.replaceChildren();
   app.focus({ preventScroll: true });
 }
+let panelRoute;
 function pop(title, body, cls = '') {
+  panelRoute = location.hash;
   panel.className = cls;
   panel.innerHTML = `<div class="panel-head"><h2 id="panel-title">${title}</h2>${button('dismiss', 'Close', 'close')}</div>${body}`;
   if (!panel.open) panel.showModal();
@@ -210,7 +212,7 @@ function about() {
     <p><b>Stars</b> show your progress. Finish all 50 projects to earn a certificate.</p>
     <p><b>Practice</b> on the map lets you try one step. Chip remembers steps where you needed a hint or another try.</p>
     <p><b>Story</b> starts with a tiny door. Build ten different projects to turn the page.</p>
-    <p><b>My Builds</b> holds finished projects. Push, pull or flick the parts that move, or tap <b>Try it</b>. Turn a toy around or save its picture.</p>
+    <p><b>My Builds</b> holds finished projects. Push, pull or flick a part, or tap <b>Try it</b>. Some toys let you choose a part above the slider. You can also press N to pick a part and Enter to move it.</p>
     <p><b>Free Build</b> lets you invent your own toy. Drag out a row of blocks, then brush on a color. Tap <b>Play</b> to knock it down and <b>Keep building</b> to get it back. Save your favorites in <b>My Builds</b>.</p>
     <p class="safety">These are pretend tools. Always ask an adult to help with real tools.</p>
     <p class="footnote">No accounts or ads. Each browser saves its own players and builds. Read-aloud uses your device’s speech service.</p>
@@ -420,11 +422,15 @@ panel.addEventListener('click', (e) => {
     panel.close();
 });
 panel.addEventListener('close', () => {
-  if (!panel.open && location.hash === '#story') history.replaceState(null, '', '#home');
-  if (!panel.open && location.hash === '#practice')
-    history.replaceState(null, '', '#levels/' + page);
+  // A close event can arrive after a new link was followed but before its
+  // hashchange. Only dismiss the route that actually opened this dialog.
+  if (panel.open) return;
+  if (location.hash === panelRoute) {
+    if (panelRoute === '#story') history.replaceState(null, '', '#home');
+    if (panelRoute === '#practice') history.replaceState(null, '', '#levels/' + page);
+  }
   // Drop the full-size certificate canvas as soon as the preview closes.
-  if (!panel.open) panel.replaceChildren();
+  panel.replaceChildren();
 });
 function updateSettings() {
   soundOn(state.sound);

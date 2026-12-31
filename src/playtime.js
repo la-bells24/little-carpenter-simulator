@@ -1,9 +1,9 @@
-import { $, icon, action, noop } from './ui.js';
+import { $, icon, action, noop, esc } from './ui.js';
 import { turntable } from './turntable.js';
 import { demonstration } from './motion.js';
 import { point, within } from './geometry.js';
 import { feel, closest, release, nudge, step, settle } from './grip.js';
-import { follow, coach, buzz } from './hands.js';
+import { coach, buzz } from './hands.js';
 import { fx, scrape } from './audio.js';
 
 // What the toys sound like while they move.
@@ -22,12 +22,12 @@ function clockText(value) {
 
 // One spot to hold on each moving piece that the camera can see: the visible
 // pixel closest to the middle of that piece.
-export function handles(view, demo) {
+export function handles(view, demo, section) {
   const seen = new Map();
   for (let y = 0.01; y < 1; y += 0.01)
     for (let x = 0.01; x < 1; x += 0.01) {
       const index = view.pick(x, y);
-      if (!demo.moves[index]) continue;
+      if (!demo.moves[index] || (section && demo.parts[index].section !== section)) continue;
       if (!seen.has(index)) seen.set(index, []);
       seen.get(index).push([x, y]);
     }
@@ -35,7 +35,7 @@ export function handles(view, demo) {
     const middle = [0, 1].map((i) => spots.reduce((sum, s) => sum + s[i], 0) / spots.length);
     const away = ([x, y]) => Math.hypot(x - middle[0], y - middle[1]);
     const [x, y] = spots.reduce((a, b) => (away(b) < away(a) ? b : a));
-    return { index, at: view.surface(x, y) };
+    return { index, at: view.surface(x, y), area: spots.length };
   });
 }
 
@@ -44,39 +44,77 @@ export function handles(view, demo) {
 // A covered toy waits with its moving hand until invite() is called.
 export function finishedToy(canvas, id, color, covered = false) {
   const demo = demonstration(id);
+  const touch = feel(id, demo.seconds);
+  const names = touch.separate
+    ? [...new Set(demo.parts.filter((p, i) => demo.moves[i]).map((p) => p.section))]
+    : [];
+  if (id === 32) names.reverse(); // Top drawer first.
+  const group = {
+    4: 'All pencils',
+    7: 'All flowers',
+    16: 'Both sails',
+    32: 'All drawers',
+    33: 'Both swings',
+  }[id];
   const clock = id === 23 || id === 49;
   const max = clock ? 720 : 360;
   const target = canvas.parentElement;
   const media = matchMedia('(prefers-reduced-motion: reduce)');
   const calm = () => document.body.classList.contains('calm') || media.matches;
+  const wrapper = touch.separate ? 'div' : 'label';
   target.insertAdjacentHTML(
     'afterend',
     `
     <div class="playtime">
       ${action('try-it', '', 'blue')}
-      <label class="motion-label"><span>${demo.label} ${clock ? '<b></b>' : ''}</span>
+      <${wrapper} class="motion-label">
+        ${
+          touch.separate
+            ? `<div class="part-choice">
+          <select aria-label="Choose a moving part">
+            <option value="">${group}</option>
+            ${names.map((name) => `<option>${esc(name)}</option>`).join('')}
+          </select>
+          <span class="choice-status" role="status"></span>
+          ${icon('down')}
+        </div>`
+            : `<span>${demo.label} ${clock ? '<b></b>' : ''}</span>`
+        }
         <input type="range" min="0" max="${max}" step="1" value="0" aria-label="${demo.label}">
-      </label>
+      </${wrapper}>
     </div>`,
   );
   const bar = target.nextElementSibling;
   const button = $('button', bar),
     range = $('input', bar);
-  const touch = feel(id, demo.seconds);
+  const picker = $('select', bar);
+  // Pieces that are away from the slider's position, or on the move. A toy
+  // that moves as a whole has a single entry.
+  const bodies = new Map();
+  // A held part, a coasting part and a part posed with the slider can all
+  // share one toy. Only moving parts take a physics step.
+  const grips = new Map(); // pointerId -> point held on the wood
+  const moving = new Set();
+  let selected = '';
+  let pointing = false;
+  const marker = document.createElement('span');
+  marker.className = 'part-ring';
+  marker.setAttribute('aria-hidden', 'true');
+  marker.hidden = true;
+  if (picker) target.append(marker);
   let view; // The camera and picking map of the last picture.
   const viewer = turntable(canvas, demo.parts, {
     color,
     pick: true,
     grab,
-    onDraw: (v) => (view = v),
+    locked: () => grips.size > 0,
+    onDraw(v, fast) {
+      view = v;
+      pointOut(fast);
+    },
   });
   viewer.frame(demo.framePoints, demo);
-  // Pieces that are away from the slider's position, or on the move. A toy
-  // that moves as a whole has a single entry.
-  const bodies = new Map();
-  let held = null,
-    coasting = false,
-    heard = 0;
+  let heard = 0;
   let t = 0,
     direction = 1,
     playing = false,
@@ -84,12 +122,41 @@ export function finishedToy(canvas, id, color, covered = false) {
     raf,
     rest,
     ending = false;
-  function paint(fast) {
-    const value = Math.round(max * t);
+  // A static ring also identifies pencils without relying on color. Use only
+  // visible wood, so turning the toy never points at a piece hidden behind it.
+  function pointOut(fast) {
+    if (!picker) return;
+    marker.hidden = true;
+    if (!pointing || !selected || fast || grips.size || moving.size) return;
+    const best = handles(view, demo, selected).sort((a, b) => b.area - a.area)[0];
+    if (!best) return;
+    const [x, y] = view.percent(best.at);
+    marker.style.left = x + '%';
+    marker.style.top = y + '%';
+    marker.hidden = false;
+  }
+  function describe(value) {
+    if (clock) return clockText(value);
+    if (!selected) return Math.round(t * 100) + '%';
+    if (id === 32) return value ? value + '% open' : 'Closed';
+    if (touch.min === 0) return value + '% raised';
+    if (!value) return 'Centered';
+    const amount = Math.abs(value) + '% ';
+    if (id === 16) return amount + (value > 0 ? 'right' : 'left');
+    const forward = selected === 'Right swing' ? value > 0 : value < 0;
+    return amount + (forward ? 'forward' : 'back');
+  }
+  function syncRange() {
+    const h = selected ? bodyFor(selected).h : t;
+    const value = Math.round((selected ? 100 : max) * h);
+    const travel = selected ? (h - touch.min) / (1 - touch.min) : t;
     range.value = value;
-    range.style.setProperty('--travel', t * 100 + '%');
+    range.style.setProperty('--travel', travel * 100 + '%');
     if (clock) $('b', bar).textContent = clockText(value);
-    range.setAttribute('aria-valuetext', clock ? clockText(value) : Math.round(t * 100) + '%');
+    range.setAttribute('aria-valuetext', describe(value));
+  }
+  function paint(fast) {
+    syncRange();
     if (fast) sound();
     viewer.show(pose(), fast);
   }
@@ -100,10 +167,9 @@ export function finishedToy(canvas, id, color, covered = false) {
       return demo.place(p, body ? touch.toT(body.h, p) : t);
     });
   }
-  const bigger = () => (bodies.size ? Math.max(...[...bodies.values()].map((b) => b.h)) : 0);
   // Follow the movement itself, so a toy sounds the same by hand and by button.
   function sound() {
-    const now = touch.separate && bodies.size ? bigger() : t;
+    const now = selected ? bodyFor(selected).h : t;
     let far = now - heard;
     if (Math.abs(far) > 0.5) far -= Math.sign(far);
     const before = heard;
@@ -117,10 +183,36 @@ export function finishedToy(canvas, id, color, covered = false) {
     if (id === 45 && passed(2) && Math.abs(far) > 0.01) fx('bell');
     if (touch.stops > 1 && passed(id === 14 ? 6 : touch.stops)) fx('tick');
   }
+  function labelButton(symbol, text, name, title) {
+    if (
+      button.title === title &&
+      button.getAttribute('aria-label') === name &&
+      button.firstElementChild?.classList.contains('i-' + symbol)
+    )
+      return;
+    button.innerHTML = icon(symbol) + text;
+    button.setAttribute('aria-label', name);
+    button.title = title;
+  }
   function label() {
+    if (selected) {
+      const high = bodyFor(selected).h > 0.5;
+      const active = moving.has(bodyFor(selected));
+      const verb = active
+        ? 'Pause'
+        : {
+            4: high && calm() ? 'Lower' : 'Lift',
+            7: high ? 'Lower' : 'Grow',
+            16: 'Turn',
+            32: high ? 'Close' : 'Open',
+            33: 'Push',
+          }[id];
+      const name = verb + ' ' + selected.toLowerCase();
+      return labelButton(active ? 'pause' : calm() ? 'step' : 'play', verb, name, name);
+    }
     const back = direction === -1;
     const text =
-      playing || coasting
+      playing || moving.size
         ? 'Pause'
         : t === 1 && demo.reverse
           ? demo.reverse
@@ -129,15 +221,23 @@ export function finishedToy(canvas, id, color, covered = false) {
             : t > 0 && t < 1
               ? 'Play'
               : 'Try it';
-    button.innerHTML =
-      icon(playing || coasting ? 'pause' : back ? 'undo' : calm() ? 'step' : 'play') + text;
-    button.setAttribute('aria-label', text + ', ' + demo.label.toLowerCase());
-    button.title = calm() ? 'Move one step, or use the slider' : demo.label;
+    labelButton(
+      playing || moving.size ? 'pause' : back ? 'undo' : calm() ? 'step' : 'play',
+      text,
+      text + ', ' + demo.label.toLowerCase(),
+      calm() ? 'Move one step, or use the slider' : demo.label,
+    );
   }
   function cancel() {
-    playing = coasting = ending = false;
+    playing = ending = false;
+    for (const body of moving) {
+      body.v = 0;
+      body.goal = null;
+    }
+    moving.clear();
     cancelAnimationFrame(raf);
     clearTimeout(rest);
+    rest = null;
   }
   function pause() {
     cancel();
@@ -153,12 +253,41 @@ export function finishedToy(canvas, id, color, covered = false) {
     }
     return bodies.get(key);
   }
-  // Every loose piece leaves the demonstration where it was.
-  function takeOver() {
-    if (!touch.separate) return void bodies.clear();
-    demo.parts.forEach((p, i) => demo.moves[i] && bodyFor(p.section));
-    t = 0;
-    direction = 1;
+  function position(body, h) {
+    moving.delete(body);
+    const before = body.h;
+    Object.assign(body, { h, v: 0, goal: null });
+    moved(body, before);
+  }
+  function choose(name, show = true) {
+    // Freeze the demonstration at its current pose. Picking another part
+    // leaves anything already moving by hand free to finish its motion.
+    const freeze = playing || (!name && (moving.size || rest));
+    if (freeze) cancel();
+    stopCoach();
+    pointing = show;
+    selected = picker.value = name;
+    range.min = selected ? touch.min * 100 : 0;
+    range.max = selected ? 100 : max;
+    range.setAttribute('aria-label', name || demo.label);
+    $('.choice-status', bar).textContent = name || group;
+    heard = selected ? bodyFor(selected).h : t;
+    if (freeze) paint(false);
+    else {
+      syncRange();
+      pointOut();
+    }
+    label();
+  }
+  function push(body) {
+    if (calm()) {
+      // Leave the part where the player can see it, even if it would
+      // usually spring back. The other parts stay exactly where they are.
+      position(body, touch.min < 0 ? (body.h > 0 ? -1 : 1) : body.h > 0.5 ? 0 : 1);
+      return pause();
+    }
+    nudge(body, touch);
+    coast(body);
   }
   function moved(body, before) {
     if (!touch.separate) {
@@ -220,18 +349,25 @@ export function finishedToy(canvas, id, color, covered = false) {
   }
   const local = (part, at) => within(part, at).map((v, i) => v / part.size[i]);
   function grab(e) {
-    if (e.button !== 0 || held || !view) return false;
+    if (e.button !== 0 || !view) return false;
     const found = find(e);
     if (!found) return false;
-    const caught = playing || Math.abs(bodies.get('')?.v ?? 0) > 0.3;
-    if (playing) takeOver();
-    else if (!touch.separate && !coasting) bodies.clear();
-    cancel();
-    learned = true;
     const { index, at } = found;
     const p = demo.parts[index];
     const key = touch.separate ? p.section : '';
+    const previous = bodies.get(key);
+    const caught = playing || (moving.has(previous) && Math.abs(previous.v) > 0.3);
+    if (!touch.separate && !moving.size) bodies.clear();
+    if (playing) cancel();
+    clearTimeout(rest);
+    rest = null;
+    learned = true;
     const body = bodyFor(key);
+    for (const grip of grips.values()) if (grip.body === body) return false;
+    moving.delete(body);
+    pointing = false;
+    marker.hidden = true;
+    if (key !== selected) choose(key, false);
     body.goal = null;
     const path = track(index, local(viewer.snapshot().parts[index], at));
     const start = path(body.h);
@@ -244,39 +380,54 @@ export function finishedToy(canvas, id, color, covered = false) {
     // The long hand goes around twelve times while the short one goes once.
     const reach = p.section === 'Long hand' || (id === 49 && p.mat !== 'ink') ? 0.035 : touch.reach;
     body.v = 0;
-    held = { body, path, start, flat, reach, caught, from: body.h, x: e.clientX, y: e.clientY };
-    held.trail = [[e.timeStamp, body.h]];
+    grips.set(e.pointerId, {
+      body,
+      key,
+      path,
+      start,
+      flat,
+      reach,
+      caught,
+      from: body.h,
+      x: e.clientX,
+      y: e.clientY,
+      trail: [[e.timeStamp, body.h]],
+    });
+    canvas.setPointerCapture(e.pointerId);
     canvas.classList.add('playing');
     label();
-    if (loose().length && !calm()) coast();
     return true;
   }
-  const loose = () => [...bodies.values()].filter((b) => b !== held?.body);
-  function coast() {
+  function coast(body) {
     if (calm()) {
-      for (const body of loose()) settle(body, touch);
-      if (!touch.separate && bodies.size) t = touch.toT(bodies.get('').h);
-      return held || pause();
+      settle(body, touch);
+      if (!touch.separate) t = touch.toT(body.h);
+      return pause();
     }
-    coasting = true;
-    last = performance.now();
+    clearTimeout(rest);
+    if (!moving.size) {
+      last = performance.now();
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(drift);
+    }
+    moving.add(body);
     label();
-    cancelAnimationFrame(raf);
-    raf = requestAnimationFrame(drift);
   }
   function drift(now) {
-    if (!coasting) return;
+    if (!moving.size) return;
     if (document.hidden || calm()) return pause();
     if (now - last >= 1000 / 30 - 1) {
       const dt = Math.min((now - last) / 1000, 0.1);
       last = now;
-      let busy = false;
-      for (const body of loose()) {
+      for (const body of moving) {
         const before = body.h;
-        if (step(body, touch, dt)) busy = true;
+        if (!step(body, touch, dt)) {
+          moving.delete(body);
+          if (selected && body === bodyFor(selected)) label();
+        }
         moved(body, before);
       }
-      if (!busy) return pause();
+      if (!moving.size) return pause();
       paint(true);
     }
     raf = requestAnimationFrame(drift);
@@ -288,53 +439,90 @@ export function finishedToy(canvas, id, color, covered = false) {
     label();
     raf = requestAnimationFrame(tick);
   }
-  follow(canvas, {
-    down: () => !!held,
-    move(e) {
-      const { body, path, start, flat, reach, trail } = held;
-      const dx = e.clientX - held.x,
-        dy = e.clientY - held.y;
-      if (!held.moving && Math.hypot(dx, dy) < 5) return;
-      held.moving = true;
-      const before = body.h;
-      if (flat) {
-        const far = held.from === touch.min ? Math.hypot(dx, dy) : dx + dy;
-        const next = held.from + far / (clock ? 900 : 170);
-        body.h = Math.max(touch.min, Math.min(touch.max, next));
-      } else body.h = closest(path, body.h, [start[0] + dx, start[1] + dy], touch, reach);
-      moved(body, before);
-      trail.push([e.timeStamp, body.h]);
-      while (trail.length > 2 && e.timeStamp - trail[0][0] > 90) trail.shift();
-      if (!coasting) {
-        cancelAnimationFrame(raf);
-        raf = requestAnimationFrame(() => paint(true));
-      }
-    },
-    up(e, released) {
-      const { body, moving, trail, caught } = held;
-      held = null;
-      canvas.classList.remove('playing');
-      if (moving) {
-        const [[since, from]] = trail;
-        const [until, to] = trail.at(-1);
-        // Holding still before letting go stops the toy.
-        const quick = released && e.timeStamp - until < 140 && until > since;
-        body.v = quick ? ((to - from) * 1000) / (until - since) : 0;
-        release(body, touch);
-      } else if (released && !caught) {
-        if (calm()) return button.click();
-        fx();
-        if (touch.kind !== 'finish') nudge(body, touch);
-      }
-      if (touch.kind === 'finish' && !calm()) {
-        cancel();
-        if (t > 0.02 || !moving) return finish();
-        t = 0;
-        return pause();
-      }
-      coast();
-    },
+  const listeners = new AbortController();
+  const listen = (el, event, callback) =>
+    el.addEventListener(event, callback, { signal: listeners.signal });
+  // The turntable calls grab on the first press and rotates on a miss.
+  // Another finger can only grab another part while the camera is still.
+  listen(canvas, 'pointerdown', (e) => {
+    if (!e.isPrimary && e.pointerType === 'touch' && grips.size && touch.separate) grab(e);
   });
+  function requestPaint() {
+    if (moving.size) return; // The running animation will draw every part.
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(() => paint(true));
+  }
+  function drag(e) {
+    const grip = grips.get(e.pointerId);
+    if (!grip || (grip.lastX === e.clientX && grip.lastY === e.clientY)) return;
+    const { body, path, start, flat, reach, trail } = grip;
+    const dx = e.clientX - grip.x,
+      dy = e.clientY - grip.y;
+    if (!grip.moved && Math.hypot(dx, dy) < 5) return;
+    grip.moved = true;
+    grip.lastX = e.clientX;
+    grip.lastY = e.clientY;
+    const before = body.h;
+    if (flat) {
+      const far = grip.from === touch.min ? Math.hypot(dx, dy) : dx + dy;
+      const next = grip.from + far / (clock ? 900 : 170);
+      body.h = Math.max(touch.min, Math.min(touch.max, next));
+    } else body.h = closest(path, body.h, [start[0] + dx, start[1] + dy], touch, reach);
+    moved(body, before);
+    trail.push([e.timeStamp, body.h]);
+    while (trail.length > 2 && e.timeStamp - trail[0][0] > 90) trail.shift();
+    if (e.type === 'pointermove') requestPaint();
+  }
+  listen(canvas, 'pointermove', drag);
+  function letGo(e) {
+    const grip = grips.get(e.pointerId);
+    if (!grip) return;
+    // A quick swipe can end between two pointermove events.
+    if (e.type === 'pointerup') drag(e);
+    const { body, moved: dragged, trail, caught } = grip;
+    grips.delete(e.pointerId);
+    if (!grips.size) canvas.classList.remove('playing');
+    else if (grip.key === selected) choose([...grips.values()].at(-1).key, false);
+    // Never turn a lost grip into a tap or a throw.
+    if (e.type !== 'pointerup' || (dragged && touch.separate && calm())) {
+      if (!moving.size) return pause();
+      label();
+      return;
+    }
+    if (dragged) {
+      const [[since, from]] = trail;
+      const [until, to] = trail.at(-1);
+      // Holding still before letting go stops the toy.
+      const quick = e.timeStamp - until < 140 && until > since;
+      body.v = quick ? ((to - from) * 1000) / (until - since) : 0;
+      release(body, touch);
+    } else if (!caught) {
+      if (calm() && !touch.separate) return button.click();
+      fx();
+      if (touch.kind !== 'finish') return push(body);
+    }
+    if (touch.kind === 'finish' && !calm()) {
+      cancel();
+      if (t > 0.02 || !dragged) return finish();
+      t = 0;
+      return pause();
+    }
+    coast(body);
+  }
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'])
+    listen(canvas, type, letGo);
+  function releaseHands() {
+    for (const id of grips.keys())
+      if (canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
+    grips.clear();
+    canvas.classList.remove('playing');
+  }
+  function interrupt() {
+    if (!grips.size) return;
+    releaseHands();
+    pause();
+  }
+  for (const event of ['blur', 'pagehide', 'resize']) listen(window, event, interrupt);
   // Let the bear finish the wave or the marble run down the ramps, then stop.
   function finish() {
     if (t === 1) t = 0;
@@ -372,9 +560,17 @@ export function finishedToy(canvas, id, color, covered = false) {
     raf = requestAnimationFrame(tick);
   }
   button.onclick = () => {
-    if (playing || coasting) return pause();
-    cancel();
+    interrupt();
     stopCoach();
+    if (selected) {
+      const body = bodyFor(selected);
+      if (!moving.has(body)) return push(body);
+      position(body, body.h);
+      paint(false);
+      return label();
+    }
+    if (playing || moving.size) return pause();
+    cancel();
     bodies.clear();
     if (t === 1 && (demo.reverse === 'Again' || !demo.reverse)) {
       t = 0;
@@ -390,38 +586,105 @@ export function finishedToy(canvas, id, color, covered = false) {
     play();
   };
   range.oninput = () => {
-    cancel();
-    bodies.clear();
-    t = Number(range.value) / max;
-    direction = t === 1 && demo.reverse ? -1 : 1;
+    if (selected) position(bodyFor(selected), Number(range.value) / 100);
+    else {
+      cancel();
+      bodies.clear();
+      t = Number(range.value) / max;
+      direction = t === 1 && demo.reverse ? -1 : 1;
+    }
     label();
-    raf = requestAnimationFrame(() => paint(true));
-    rest = setTimeout(pause, 120);
+    requestPaint();
+    clearTimeout(rest);
+    if (!moving.size) rest = setTimeout(pause, 120);
   };
-  range.onchange = pause;
-  // Touching the slider puts the pieces moved by hand back in its control.
-  range.onpointerdown = range.onkeydown = () => {
-    const loose = touch.separate && bodies.size;
-    if (loose) bodies.clear();
-    if (playing || coasting || loose) pause();
+  range.onchange = () => {
+    if (!moving.size) pause();
   };
-  function visibility() {
-    if (document.hidden && (playing || coasting)) pause();
+  // Only an actual adjustment can return the whole toy to the demonstration.
+  // Tabbing through the controls leaves the player's pose alone.
+  range.onpointerdown = range.onkeydown = (e) => {
+    if (
+      e.type === 'keydown' &&
+      !e.key.startsWith('Arrow') &&
+      !['Home', 'End', 'PageUp', 'PageDown'].includes(e.key)
+    )
+      return;
+    interrupt();
+    if (selected) {
+      const body = bodyFor(selected);
+      const stopping = moving.has(body);
+      if (e.type === 'keydown') pointing = true;
+      position(body, body.h);
+      if (stopping && !moving.size) return pause();
+      label();
+    } else if (playing || moving.size || bodies.size) {
+      bodies.clear();
+      pause();
+    }
+  };
+  if (picker) {
+    picker.onchange = () => {
+      interrupt();
+      choose(picker.value);
+    };
+    canvas.setAttribute(
+      'aria-description',
+      'Press N or Shift and N to choose a part. Enter moves it. The slider sets its position.',
+    );
+    canvas.setAttribute('aria-keyshortcuts', 'N Shift+N Enter Space');
+    range.setAttribute('aria-keyshortcuts', 'N Shift+N Enter Space');
+    range.setAttribute('aria-description', 'Press N or Shift and N to choose another part.');
+  } else {
+    canvas.setAttribute('aria-description', 'Press Enter to try it.');
+    canvas.setAttribute('aria-keyshortcuts', 'Enter Space');
   }
-  document.addEventListener('visibilitychange', visibility);
-  media.addEventListener('change', pause);
+  function keys(e) {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (grips.size) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        interrupt();
+      }
+      return;
+    }
+    if (picker && e.key.toLowerCase() === 'n') {
+      e.preventDefault();
+      const count = picker.options.length;
+      const next = (picker.selectedIndex + (e.shiftKey ? -1 : 1) + count) % count;
+      choose(picker.options[next].value);
+      fx('tick');
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      if (!e.repeat) button.click();
+    }
+  }
+  listen(canvas, 'keydown', keys);
+  if (picker) listen(range, 'keydown', keys);
+  function visibility() {
+    if (document.hidden) {
+      interrupt();
+      if (playing || moving.size) pause();
+    }
+  }
+  listen(document, 'visibilitychange', visibility);
+  listen(media, 'change', () => {
+    releaseHands();
+    pause();
+  });
   // Point at the wood with a mouse to see which parts move.
   const hover = (e) => {
     if (e.pointerType === 'mouse' && !e.buttons && view)
       canvas.classList.toggle('movable', !!find(e));
   };
-  canvas.addEventListener('pointermove', hover);
+  listen(canvas, 'pointermove', hover);
   label();
   paint(false);
   // Show the way with the part that has the longest clear path.
   let stopCoach = noop;
   const showWay = () => {
-    if (learned || playing || t || !view) return null;
+    if (learned || playing || selected || t || !view) return null;
     const box = canvas.getBoundingClientRect();
     const end = touch.max === Infinity || touch.kind === 'finish' ? (clock ? 0.02 : 0.17) : 0.8;
     let best = null;
@@ -448,10 +711,10 @@ export function finishedToy(canvas, id, color, covered = false) {
     pause,
     snapshot: viewer.snapshot,
     destroy() {
+      listeners.abort();
+      releaseHands();
       cancel();
       stopCoach();
-      media.removeEventListener('change', pause);
-      document.removeEventListener('visibilitychange', visibility);
       viewer.destroy();
     },
   };

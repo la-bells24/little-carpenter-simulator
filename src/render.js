@@ -371,6 +371,7 @@ function renderMotion(parts, width, height, options) {
     layer.framePoints !== framePoints ||
     layer.yaw !== yaw ||
     layer.pitch !== pitch ||
+    !!layer.hit !== !!options.hit ||
     layer.color !== color ||
     parts.some((p, i) => (p === frame[i]) !== layer.fixed[i])
   ) {
@@ -395,9 +396,10 @@ function renderMotion(parts, width, height, options) {
       fixed,
       depth,
       pixels,
+      hit: options.hit?.slice(),
       timber,
     });
-  }
+  } else if (layer.hit) options.hit.set(layer.hit);
   const pixels = layer.pixels.slice();
   const moving = parts.map((p, i) => (layer.fixed[i] ? null : world(p)));
   const depth = layer.depth.slice();
@@ -419,6 +421,49 @@ export function render(parts, width, height, options = {}) {
   raster(models, cam, depth, pixels, options, shadow);
   if (!options.fast) contact(cam, depth, pixels);
   return { pixels, depth, cam };
+}
+
+// Changing monitors can change the pixel density without changing the CSS
+// size. Reobserve just the visible canvases so the same resize callback also
+// refreshes the camera, picking map and any overlays before the next paint.
+export function canvasResize(redraw) {
+  const resize = new ResizeObserver(redraw);
+  const targets = new Set();
+  let density, query;
+  function watch() {
+    density = window.devicePixelRatio;
+    query?.removeEventListener('change', changed);
+    query = matchMedia(`(resolution: ${density}dppx)`);
+    query.addEventListener('change', changed);
+  }
+  function changed() {
+    if (!targets.size || density === window.devicePixelRatio) return;
+    watch();
+    resize.disconnect();
+    for (const canvas of targets) resize.observe(canvas);
+  }
+  function disconnect() {
+    targets.clear();
+    resize.disconnect();
+    query?.removeEventListener('change', changed);
+    window.removeEventListener('resize', changed);
+  }
+  return {
+    observe(canvas) {
+      if (!targets.size) {
+        watch();
+        window.addEventListener('resize', changed);
+      }
+      targets.add(canvas);
+      resize.observe(canvas);
+    },
+    unobserve(canvas) {
+      targets.delete(canvas);
+      resize.unobserve(canvas);
+      if (!targets.size) disconnect();
+    },
+    disconnect,
+  };
 }
 
 export function draw(canvas, parts, options = {}) {

@@ -76,12 +76,15 @@ test('Cached layers and a full redraw show the same pieces, even after turning o
     ]) {
       const scene = pose(t);
       const opts = { fast: true, frame: parts, framePoints, color, yaw };
-      const frame = render(scene, width, 116, opts);
-      const cached = render(scene, width, 116, { ...opts, layer });
+      const fullHit = new Uint16Array(width * 116);
+      const cachedHit = new Uint16Array(width * 116);
+      const frame = render(scene, width, 116, { ...opts, hit: fullHit });
+      const cached = render(scene, width, 116, { ...opts, layer, hit: cachedHit });
       // At co-planar seams, depth ties can be resolved in a different order.
       let diff = 0;
       for (let i = 0; i < frame.pixels.length; i += 4) {
         assert.equal(frame.pixels[i + 3], cached.pixels[i + 3]);
+        assert.equal(!!fullHit[i / 4], !!cachedHit[i / 4], name + ' can still be picked');
         if (Math.abs(frame.pixels[i] - cached.pixels[i]) > 5) diff++;
       }
       assert.ok(diff < 0.001 * width * 116, name + ' has ' + diff + ' mismatched pixels');

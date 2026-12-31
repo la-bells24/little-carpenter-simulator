@@ -4244,6 +4244,58 @@ input:not([type]) {
   display: flex;
   flex-direction: column;
 }
+.part-ring {
+  position: absolute;
+  translate: -50% -50%;
+  width: clamp(16px, 3.8vmin, 28px);
+  aspect-ratio: 1;
+  pointer-events: none;
+  border-radius: 50%;
+  border: 3px solid var(--ivory);
+  box-shadow: 0 0 0 2px #102a23, inset 0 0 0 1px #102a23;
+}
+.part-choice {
+  position: relative;
+  margin: -0.22em 0 0.12em;
+}
+.part-choice select {
+  appearance: none;
+  -webkit-appearance: none;
+  display: block;
+  width: 100%;
+  min-height: max(28px, 1.9em);
+  border-radius: 0.5em;
+  padding: 0.15em 1.55em;
+  border: 1px solid #ffcf8c80;
+  background: #112e26;
+  color: var(--ivory);
+  font: 850 max(13px, 0.88em) / 1.15 var(--font);
+  text-align: center;
+  text-align-last: center;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.part-choice select:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 1px;
+}
+.part-choice .ico {
+  position: absolute;
+  right: 0.48em;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--gold);
+  width: 0.85em;
+  height: 0.85em;
+  pointer-events: none;
+}
+.choice-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
 .motion-label span {
   font-size: 0.85em;
   white-space: nowrap;
@@ -4293,6 +4345,31 @@ input:not([type]) {
   border: 1px solid #ffecc3;
   border-radius: 50%;
   box-shadow: 0 2px 5px #0d1b19aa;
+}
+@media (forced-colors: active) {
+  .playtime,
+  .exhibit-note,
+  .win-detail,
+  .disc,
+  .btn {
+    background: Canvas;
+    border: 1px solid ButtonText;
+  }
+  .part-choice .ico {
+    color: ButtonText;
+  }
+  .motion-label input {
+    --groove: CanvasText;
+    --knob: Highlight;
+    forced-color-adjust: none;
+  }
+  .motion-label input:focus-visible {
+    outline-color: Highlight;
+    box-shadow: none;
+  }
+  .part-ring {
+    forced-color-adjust: none;
+  }
 }
 .victory .playtime,
 .exhibit .playtime {

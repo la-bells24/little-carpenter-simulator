@@ -1,5 +1,5 @@
 import { clamp, $$, button, icon, savePicture } from './ui.js';
-import { draw, finishes } from './render.js';
+import { canvasResize, draw, finishes } from './render.js';
 import { model } from './models.js';
 import { levels } from './levels.js';
 
@@ -24,10 +24,10 @@ export function spinButtons() {
 export function paintThumbs(root, player, designParts) {
   let stop = false;
   const sizes = new WeakMap();
-  const resize = new ResizeObserver((items) => {
+  const resize = canvasResize((items) => {
     for (const { target: canvas } of items) {
       if (stop || !canvas.isConnected) continue;
-      const key = canvas.clientWidth + 'x' + canvas.clientHeight;
+      const key = canvas.clientWidth + 'x' + canvas.clientHeight + '@' + window.devicePixelRatio;
       if (sizes.get(canvas) === key) continue;
       sizes.set(canvas, key);
       if (canvas.classList.contains('design')) {
@@ -82,7 +82,7 @@ export function turntable(canvas, parts, options = {}) {
         color,
         fast,
       });
-      options.onDraw?.(view);
+      options.onDraw?.(view, fast);
     }
   };
   function turn(dx, dy = 0, fast = false) {
@@ -99,22 +99,26 @@ export function turntable(canvas, parts, options = {}) {
   canvas.classList.add('spin');
   canvas.onpointerdown = (e) => {
     if (!e.isPrimary || options.locked?.() || options.grab?.(e)) return;
-    origin = [e.clientX, e.clientY];
+    origin = { x: e.clientX, y: e.clientY, id: e.pointerId };
     canvas.setPointerCapture(e.pointerId);
   };
-  canvas.onpointermove = (e) => {
-    if (!origin || !e.isPrimary) return;
+  function rotate(e) {
+    if (origin?.id !== e.pointerId || (origin.x === e.clientX && origin.y === e.clientY)) return;
     turn(
-      ((origin[0] - e.clientX) / canvas.clientWidth) * 5,
-      ((e.clientY - origin[1]) / canvas.clientHeight) * 2.15,
+      ((origin.x - e.clientX) / canvas.clientWidth) * 5,
+      ((e.clientY - origin.y) / canvas.clientHeight) * 2.15,
       true,
     );
-    origin = [e.clientX, e.clientY];
-  };
+    origin.x = e.clientX;
+    origin.y = e.clientY;
+  }
+  canvas.onpointermove = rotate;
   canvas.onpointerup =
     canvas.onlostpointercapture =
     canvas.onpointercancel =
-      () => {
+      (e) => {
+        if (origin?.id !== e.pointerId) return;
+        if (e.type === 'pointerup') rotate(e);
         origin = null;
       };
   // Phones ignore the next taps after a flick unless the page claims the drag.
@@ -127,7 +131,7 @@ export function turntable(canvas, parts, options = {}) {
       { ArrowUp: 0.18, ArrowDown: -0.18 }[e.key] || 0,
     );
   };
-  const resize = new ResizeObserver(() => paint());
+  const resize = canvasResize(() => paint());
   resize.observe(canvas);
   return {
     turn,

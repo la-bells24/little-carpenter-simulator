@@ -92,10 +92,18 @@ try {
   await click('players');
   await click('add-player');
   await p.fill('#player-name', 'Pat');
+  // Follow the Practice link while the old player dialog's delayed close
+  // event is still being delivered, before the browser sends hashchange.
+  await p.locator('dialog').evaluate((panel) => {
+    panel.addEventListener('close', () => (location.hash = 'practice'), {
+      capture: true,
+      once: true,
+    });
+  });
   await p.locator('#player-form button').click();
   assert.deepEqual((await read()).review, []);
-  await p.goto(url + '#practice');
   await exists('.practice-panel[open]');
+  assert.equal(p.url(), url + '#practice');
   assert.equal(await p.locator('.revisit').count(), 0);
   for (let i = 0; i < 4; i++) await click('practice-next');
   assert.equal(await p.locator('.tool-pick').count(), 10);
