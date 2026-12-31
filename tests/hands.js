@@ -448,6 +448,91 @@ const plays = {
     for (let i = 0; i < 3 && !(await g.done(16, 'angle')); i++) await g.press('work-cut');
     await g.solved(16, 'angle');
   },
+  async continuous(g) {
+    // Draw a complete line, then saw through it without ever releasing.
+    // Use only the visible board and pointer. Include half ticks and short boards.
+    const all = process.env.ALL_CUTS === '1';
+    let count = 0;
+    for (const l of levels) {
+      for (const step of l.steps) {
+        const kind = step.type;
+        if (kind !== 'angle' && kind !== 'measure') continue;
+        if (!all && ![5, 16, 31, 50].includes(l.id)) continue;
+        const angled = kind === 'angle';
+        const s = await g.open(l.id, kind);
+        const b = await g.box(angled ? '.protractor svg' : '.work-ruler');
+        const reverse = !angled && l.id % 2 === 0;
+        const mark = boardMark(s);
+        function point(value, t) {
+          if (angled) {
+            const a = value * Math.PI / 180;
+            const r = 178 - t * 162;
+            return [b.x + b.width * (50 + r * Math.sin(a)) / 283,
+              b.y + b.height * (226 - r * Math.cos(a)) / 263];
+          }
+          const y = b.y + b.height * (0.03 + 0.54 * (reverse ? 1 - t : t));
+          return [b.x + Math.max(1, b.width * value / s.max), y];
+        }
+        const label = kind + ' on ' + l.id;
+        const depth = () => g.p.locator('.cut-progress').evaluate(
+          btn => parseInt(btn.style.getPropertyValue('--cut-progress')));
+        await g.down(...point(angled ? 0 : s.start, 0));
+        if (angled) {
+          for (let a = 5; a < mark; a += 5) await g.to(...point(a, 0), 1);
+        }
+        if (l.id === 5 || (l.id === 16 && angled)) {
+          const wrong = mark - (angled ? 5 : 1);
+          await g.to(...point(wrong, 0), 2);
+          await g.to(...point(wrong, 1), 4);
+          assert.match(await g.p.locator('#tip').innerText(), /rub it out/);
+          assert.equal(await g.p.locator('.sawing').count(), 0);
+          await g.to(...point(wrong, 0), 4);
+          assert.equal((await g.draft(l.id)).misses, 0);
+          assert.doesNotMatch(await g.p.locator('#tip').innerText(), /rub it out/);
+        }
+        await g.to(...point(mark, 0), 2);
+        await g.to(...point(mark, 0.45), 3);
+        assert.equal(await g.p.locator('.sawing').count(), 0, label + ' partial line');
+        await g.to(...point(mark, 1), 4);
+        assert.equal((await g.draft(l.id)).work.strokes, 1, label + ' line should be complete');
+        assert.equal(await depth(), 0, label + ' pencil never cuts the board');
+        assert.match(await g.p.locator('#tip').textContent(), /Pull back/);
+        if (!all) await g.snap('ready-' + l.id + '-' + kind);
+        await g.to(...point(mark, 0.15), 3);
+        const first = await depth();
+        assert.ok(first > 0 && first <= 34, label + ' first pull');
+        if (!all) await g.snap('first-pull-' + l.id + '-' + kind);
+        for (let i = 0; i < 12 && !(await g.done(l.id, kind)); i++)
+          await g.to(...point(mark, i % 2 ? 0.05 : 0.96), 2);
+        await g.up();
+        await g.solved(l.id, kind);
+        count++;
+      }
+    }
+    console.log('Marked and sawed', count, 'straight and angled cuts without lifting at', g.p.viewportSize().width);
+  },
+  async interruptSaw(g) {
+    await g.open(5, 'measure');
+    const b = await g.box('.work-ruler');
+    const x = b.x + b.width / 2;
+    const y = b.y + 4;
+    const across = b.height * 0.6;
+    await g.down(x - b.width / 10, y);
+    await g.to(x - b.width / 10, y + across);
+    await g.interrupt();
+    assert.equal((await g.draft(5)).misses, 0, 'Losing a grip cannot cost a star');
+    await g.down(x, y);
+    await g.to(x, y + across, 3);
+    await g.to(x, y, 3);
+    await g.interrupt();
+    const cut = (await g.draft(5)).work;
+    assert.ok(cut.depth > 0 && cut.depth < 0.35, 'The visible cut is saved');
+    await g.p.reload();
+    await g.p.waitForSelector('.work-ruler.sawing');
+    assert.deepEqual((await g.draft(5)).work, cut);
+    for (let i = 0; i < 3 && !(await g.done(5, 'measure')); i++) await g.press('work-saw');
+    await g.solved(5, 'measure');
+  },
   async arrange(g) {
     await g.open(50, 'plan');
     const order = () => g.p.locator('.stock-line').first().locator('[data-cut]:visible').evaluateAll(

@@ -216,7 +216,7 @@ export function measure(ctx) {
       const r = stock.getBoundingClientRect();
       const [x, y] = middle(line);
       if (mode === 'set') return [x, y, x + r.width * 0.27, y];
-      if (mode === 'mark') return [x, r.top, x, r.bottom];
+      if (mode === 'mark' || mode === 'wood') return [x, r.top, x, r.bottom];
       const dx = w.value > max * 0.68 ? -24 : 24;
       return [x - dx, y + 20, x + dx, y - 20];
     },
@@ -494,7 +494,7 @@ export function angle(ctx) {
     const theta = (a * Math.PI) / 180;
     const r = 135 - progress * 115;
     const [px, py] = spot(a, r);
-    const [x, y] = spot(a, 92 + slide * 0.7);
+    const [x, y] = spot(a, 112 - w.depth * 43 + slide * 0.7);
     needle.setAttribute('transform', 'rotate(' + a + ' 50 226)');
     needle.style.opacity = progress ? 0.22 : 1;
     guideLine.style.opacity = !progress && (hinted() || (!question && degrees < 30)) ? 1 : 0;
@@ -540,6 +540,7 @@ export function angle(ctx) {
     guide(mode) {
       if (mode === 'set') return [...onScreen(0, 150), ...onScreen(30, 150)];
       if (mode === 'mark') return [...onScreen(w.value, 175), ...onScreen(w.value, 18)];
+      if (mode === 'wood') return [...onScreen(w.value, 135), ...onScreen(w.value, 4)];
       return [...onScreen(w.value, 50), ...onScreen(w.value, 115)];
     },
     hint: () => reason || 'Point to ' + degrees + '°. Each short mark is 5°.',

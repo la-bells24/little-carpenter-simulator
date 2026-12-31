@@ -3015,8 +3015,23 @@ input:not([type]) {
 .sawing:active {
   cursor: grabbing;
 }
+/* Keep the board under the hand as a longer pencil tip gives way to
+   shorter saw instructions or a percentage. */
+.workshop:has(.job-measure, .job-angle) .guide-text {
+  container: cutting / inline-size;
+}
+@container cutting (max-width: 23em) {
+  #tip {
+    min-height: 2lh;
+  }
+}
 .cut-progress {
   position: relative;
+}
+.cut-progress span {
+  min-width: 4.55em;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 .cut-progress::after {
   content: '';
@@ -3037,6 +3052,17 @@ input:not([type]) {
   }
   .station :is([data-action='work-saw'], [data-action='work-cut']) img {
     display: none;
+  }
+}
+@media (max-width: 310px) {
+  :is(.job-measure, .job-angle) .stepper {
+    gap: 0.12em;
+  }
+  :is(.job-measure, .job-angle) .stepper output {
+    width: 3.85em;
+  }
+  .station :is([data-action='work-saw'], [data-action='work-cut']) {
+    padding-inline: 0.38em;
   }
 }
 .wedges path {
