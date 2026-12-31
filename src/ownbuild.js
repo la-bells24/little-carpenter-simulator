@@ -6,7 +6,7 @@ import { blockNames, cells, studioParts } from './blocks.js';
 import { builder, orient } from './geometry.js';
 import { turntable } from './turntable.js';
 import { bodiesFor } from './solids.js';
-import { angles, between, body, matrix, settle, sphere, stop, tumble, wake } from './tumble.js';
+import { angles, between, body, settle, sphere, stop, throwPath, tumble, wake } from './tumble.js';
 import { follow, coach, buzz } from './hands.js';
 import { fx, knock, scrape } from './audio.js';
 
@@ -17,7 +17,8 @@ let learned = false; // The small hand stops once the player has thrown a ball.
 
 export const ownToyHelp = (name) =>
   `${name}. Turn it with a drag or the arrow keys. Press Enter to throw the ball. ` +
-  'Press N to choose the next block, Shift and N to go back, or P to pull it out.';
+  'Press N to choose a block, Shift and N to go back, or P to pull it out. ' +
+  'Power goes from 1 for a high lob to 5 for a fast throw. Escape cancels aiming.';
 
 // A shallow tray with room around the build for a ball and falling blocks.
 function trayFor(pieces) {
@@ -83,12 +84,43 @@ export function ownToy(canvas, pieces, initialYaw = 0.5) {
     `
     <div class="playtime own">
       ${action('throw-ball', icon('play') + 'Throw', 'blue')}
-      <p class="score" role="status"></p>
+      <label class="motion-label">
+        <span>Power <b>3</b></span>
+        <input type="range" min="1" max="5" step="1" value="3" aria-label="Throw power">
+      </label>
       ${action('rebuild', icon('undo') + 'Rebuild', 'green')}
+      <p class="score" role="status"></p>
     </div>`,
   );
   const bar = canvas.parentElement.nextElementSibling;
   const score = $('.score', bar);
+  const button = $('[data-action="throw-ball"]', bar);
+  const power = $('input', bar);
+  canvas.insertAdjacentHTML(
+    'afterend',
+    `
+    <svg class="throw-guide" aria-hidden="true" hidden>
+      <path/><path/>
+      <g class="obstacle">
+        <polyline points="-5,-5 5,5 0,0 -5,5 5,-5"/>
+        <polyline points="-5,-5 5,5 0,0 -5,5 5,-5"/>
+      </g>
+      <circle r="10"/><circle r="10"/>
+    </svg>`,
+  );
+  const guide = canvas.nextElementSibling;
+  const obstacle = $('.obstacle', guide);
+  const shortcuts = 'N Shift+N Enter Space P 1 2 3 4 5 Escape';
+  for (const el of [canvas, button, power]) el.setAttribute('aria-keyshortcuts', shortcuts);
+  button.setAttribute(
+    'aria-description',
+    'Drag onto a block to aim, or choose one with N and press Enter.',
+  );
+  power.setAttribute(
+    'aria-description',
+    'Use 1 for a high lob and 5 for a fast throw. N chooses a block. Enter throws.',
+  );
+
   const { parts: tray, walls, middle, w, d } = trayFor(pieces);
   const blocks = bodiesFor(pieces);
   const ball = body(sphere(radius, 14), [0, 0, 0]);
@@ -104,6 +136,10 @@ export function ownToy(canvas, pieces, initialYaw = 0.5) {
   let seen; // The side of the tray where the ball waits.
   let ballAway = false; // Thrown, or knocked off its spot.
   let chosen = -1; // The block picked with the keyboard.
+  let aiming = null,
+    preview = false;
+  let shot = null; // The intended block and the first one the ball actually woke.
+  const blockName = (i) => blockNames[pieces[i][0]] + ' ' + (i + 1);
   let held = null,
     flight = null; // Blocks on their way home.
   let raf,
@@ -138,7 +174,6 @@ export function ownToy(canvas, pieces, initialYaw = 0.5) {
   function pose(yaw) {
     if (yaw !== seen && !ballAway && !held && !flight) wait(yaw);
     const moving = rides.map((part) => part());
-    if (chosen >= 0) for (const p of moving) if (p.owner === chosen) p.mat = '#fffbe0';
     return [...tray, ...moving];
   }
 
@@ -172,7 +207,9 @@ export function ownToy(canvas, pieces, initialYaw = 0.5) {
     const until = performance.now() + budget;
     for (let t = 0; t < seconds - beat / 2; t += beat) {
       if (held?.moving) pull();
-      if (!tumble(bodies, walls, beat, clack) || performance.now() > until) break;
+      const busy = tumble(bodies, walls, beat, clack);
+      if (shot?.first === -1) shot.first = blocks.findIndex((b) => b.awake);
+      if (!busy || performance.now() > until) break;
     }
     if (ball.awake) ballAway = true;
     if (ball.awake && ball.p[1] < radius + 0.1)
@@ -194,11 +231,15 @@ export function ownToy(canvas, pieces, initialYaw = 0.5) {
   function tell() {
     const count = fallen();
     bar.dataset.fallen = count;
-    score.textContent = count
+    const moved = count
       ? count === blocks.length
         ? 'All down!'
         : `${count} of ${blocks.length} moved`
-      : 'Knock it down!';
+      : '';
+    if (shot?.first >= 0) {
+      const hit = shot.first === shot.target ? 'Direct hit!' : blockName(shot.first) + ' first';
+      score.textContent = hit + ' · ' + (moved || 'Still standing!');
+    } else score.textContent = moved || 'Drag Throw to a block to aim.';
     return count;
   }
   let before = 0;
@@ -208,13 +249,14 @@ export function ownToy(canvas, pieces, initialYaw = 0.5) {
       fx('yay');
       const r = canvas.getBoundingClientRect();
       burst(r.left + r.width / 2, r.top + r.height * 0.4, 26);
-    } else if (count > before && !held)
+    } else if (count > before && !held && !shot)
       score.textContent =
         cheers[Math.min(2, Math.floor((3 * (count - before)) / blocks.length))] +
         ' ' +
         score.textContent;
     before = count;
     paint(false);
+    if (shot?.first === -1) shot = null;
     if (ballAway) rest = setTimeout(fetch, calm() ? 0 : 420);
   }
   // Bring the ball back. A block that leaned on it falls.
@@ -247,6 +289,10 @@ export function ownToy(canvas, pieces, initialYaw = 0.5) {
     }
   }
   function rebuild() {
+    resetAim();
+    aiming = null;
+    shot = null;
+    clearGuide();
     fx();
     reset();
     drop();
@@ -265,7 +311,13 @@ export function ownToy(canvas, pieces, initialYaw = 0.5) {
   }
 
   // Throwing.
-  function launch(target, speed) {
+  function launch(target, { speed, index = -1 } = {}) {
+    clearGuide();
+    // If a previous throw is still moving blocks, we cannot tell which
+    // ones this throw moved. Just show the total as usual.
+    shot = index >= 0 && !awake() && !flight ? { target: index, first: -1 } : null;
+    if (!calm()) score.textContent = 'Here it goes!';
+    chosen = -1;
     learned = true;
     stopCoach();
     clearTimeout(rest);
@@ -274,9 +326,12 @@ export function ownToy(canvas, pieces, initialYaw = 0.5) {
       wait(viewer.snapshot().yaw);
     }
     ballAway = true;
-    const [x, y, z] = target.map((v, i) => v - ball.p[i]);
-    const t = Math.max(0.12, Math.hypot(x, z) / speed);
-    ball.v = [x / t, y / t + 9.5 * t, z / t];
+    if (speed) {
+      // A flick takes its speed from the hand.
+      const [x, y, z] = target.map((v, i) => v - ball.p[i]);
+      const t = Math.max(0.12, Math.hypot(x, z) / speed);
+      ball.v = [x / t, y / t + 9.5 * t, z / t];
+    } else ball.v = plan(target).velocity;
     ball.w = [ball.v[2], 0, -ball.v[0]];
     wake(ball);
     scrape('whirl', 1);
@@ -285,9 +340,129 @@ export function ownToy(canvas, pieces, initialYaw = 0.5) {
   const heart = () =>
     chosen >= 0 ? [...blocks[chosen].p] : [middle[0], Math.max(radius, top * 0.55), middle[1]];
   function throwBall() {
-    if (held) return;
-    launch(heart(), 14);
+    if (held || aiming) return;
+    launch(heart(), { index: chosen });
   }
+  function plan(target) {
+    return throwPath(ball, target, +power.value, blocks, beat);
+  }
+  function clearGuide() {
+    preview = false;
+    guide.setAttribute('hidden', '');
+  }
+  // The guide is drawn above the picture. Trying a different throw does
+  // not redraw any wood, change the saved model or run the simulation.
+  function pointOut() {
+    if (!preview || !view) return;
+    const index = aiming?.moved ? aiming.index : chosen;
+    const onWood = index >= 0;
+    if (aiming?.moved && !onWood) {
+      guide.setAttribute('hidden', '');
+      if (score.textContent !== 'Let go here to cancel.')
+        score.textContent = 'Let go here to cancel.';
+      return;
+    }
+    if (ballAway || flight || awake()) {
+      guide.setAttribute('hidden', '');
+      if (aiming?.moved && score.textContent !== 'Hold until the ball is back.')
+        score.textContent = 'Hold until the ball is back.';
+      return;
+    }
+    const target = onWood ? blocks[index].p : heart();
+    const { path, hit, at } = plan(target);
+    const width = canvas.clientWidth / 100,
+      height = canvas.clientHeight / 100;
+    const screen = (p) => {
+      const [x, y] = view.percent(p);
+      return [x * width, y * height];
+    };
+    const [x, y] = screen(target);
+    const dots = 'M' + path.map(screen).join('L');
+    for (const line of guide.querySelectorAll('path')) line.setAttribute('d', dots);
+    for (const circle of guide.querySelectorAll('circle')) {
+      circle.setAttribute('cx', x);
+      circle.setAttribute('cy', y);
+    }
+    const blocked = onWood && hit !== index && hit >= 0;
+    obstacle.style.display = blocked ? '' : 'none';
+    if (blocked) obstacle.setAttribute('transform', 'translate(' + screen(at) + ')');
+    guide.removeAttribute('hidden');
+    const note = onWood ? blockName(index) + ' of ' + blocks.length : 'Middle';
+    const hint =
+      hit >= 0 && hit !== index
+        ? blockName(hit) + ' first'
+        : aiming?.moved
+          ? 'Let go to throw'
+          : 'Ready';
+    const label = note + ' · ' + hint;
+    if (score.textContent !== label) score.textContent = label;
+  }
+  function syncPower() {
+    const value = +power.value;
+    const label = ['high lob', 'soft lob', 'medium', 'strong', 'fast'][value - 1];
+    $('b', bar).textContent = value;
+    power.style.setProperty('--travel', 25 * (value - 1) + '%');
+    power.setAttribute('aria-valuetext', value + ' of 5, ' + label);
+  }
+  syncPower();
+  function setPower() {
+    syncPower();
+    if (held) return;
+    preview = true;
+    pointOut();
+  }
+  power.oninput = setPower;
+  // Keep a regular Throw tap. Only a deliberate drag needs a block.
+  function aimAt(e) {
+    if (!aiming) return;
+    if (!aiming.moved && Math.hypot(e.clientX - aiming.x, e.clientY - aiming.y) < 7) return;
+    const owner = find(e)?.owner;
+    const index = Number.isInteger(owner) ? owner : -1;
+    if (aiming.moved && aiming.index === index) return;
+    aiming.moved = true;
+    aiming.index = index;
+    if (index >= 0) fx('tick');
+    pointOut();
+  }
+  const resetAim = follow(button, {
+    down(e) {
+      if (held) return false;
+      aiming = { id: e.pointerId, x: e.clientX, y: e.clientY, index: -1, before: preview };
+      preview = true;
+    },
+    move: aimAt,
+    up(e, released) {
+      if (!aiming) return;
+      if (released) aimAt(e);
+      const { moved, index } = aiming;
+      if (!released || (moved && (index < 0 || guide.hasAttribute('hidden')))) return cancelAim();
+      aiming = null;
+      if (moved) launch(blocks[index].p, { index });
+      else throwBall();
+    },
+  });
+  function cancelAim() {
+    if (!aiming && !preview) return false;
+    const restore = aiming?.before;
+    resetAim();
+    if (!aiming) chosen = -1;
+    aiming = null;
+    clearGuide();
+    if (restore) {
+      preview = true;
+      pointOut();
+    } else tell();
+    return true;
+  }
+  button.addEventListener('lostpointercapture', (e) => {
+    if (aiming?.id === e.pointerId) cancelAim();
+  });
+  button.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+  button.onclick = (e) => {
+    // A pointer was handled on release, including a cancelled drag.
+    if (!e.detail) throwBall();
+    else e.stopPropagation();
+  };
   // A point of the screen on an upright sheet of glass through the build.
   function through(px, py) {
     const k = view.width / canvas.clientWidth;
@@ -321,17 +496,31 @@ export function ownToy(canvas, pieces, initialYaw = 0.5) {
     return null;
   }
   function grab(e) {
-    if (e.button !== 0 || held || flight || !view) return false;
+    if (e.button !== 0 || held || flight || aiming || !view) return false;
     const found = find(e);
     if (!found) return false;
     const b = found.owner === 'ball' ? ball : blocks[found.owner];
     clearTimeout(rest);
-    held = { ...found, b, x: e.clientX, y: e.clientY, from: [...b.p], goal: [...b.p], trail: [] };
+    held = {
+      ...found,
+      b,
+      id: e.pointerId,
+      x: e.clientX,
+      y: e.clientY,
+      from: [...b.p],
+      goal: [...b.p],
+      trail: [[e.timeStamp, e.clientX, e.clientY]],
+    };
+    if (preview) {
+      clearGuide();
+      tell();
+    }
     chosen = -1;
     return true;
   }
   // The wood follows the finger like something on a short, strong string.
   function pull() {
+    held.pulled = true;
     const { b, goal } = held;
     const pace = goal.map((v, i) => (v - b.p[i]) * 15);
     const k = Math.min(1, 15 / (Math.hypot(...pace) || 1));
@@ -356,6 +545,12 @@ export function ownToy(canvas, pieces, initialYaw = 0.5) {
   const keys = (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || held) return;
     const k = e.key.toLowerCase();
+    if (/^[1-5]$/.test(k)) {
+      e.preventDefault();
+      power.value = k;
+      return setPower();
+    }
+    if (aiming) return;
     if (k === 'enter' || k === ' ') {
       e.preventDefault();
       if (!e.repeat) throwBall();
@@ -363,16 +558,18 @@ export function ownToy(canvas, pieces, initialYaw = 0.5) {
       chosen = e.shiftKey
         ? (chosen <= 0 ? blocks.length : chosen) - 1
         : (chosen + 1) % blocks.length;
-      score.textContent =
-        blockNames[pieces[chosen][0]] + ' ' + (chosen + 1) + ' of ' + blocks.length;
+      e.preventDefault();
+      preview = true;
+      pointOut();
       fx('tick');
-      if (!raf) paint(false);
     } else if (k === 'p' && chosen >= 0 && !flight) {
+      shot = null;
       const { f } = view;
       const b = blocks[chosen];
       wake(b);
       const flat = Math.hypot(f[0], f[2]) || 1;
       b.v = [(9 * f[0]) / flat, 2.5, (9 * f[2]) / flat];
+      clearGuide();
       chosen = -1;
       fx('fit');
       run();
@@ -386,81 +583,115 @@ export function ownToy(canvas, pieces, initialYaw = 0.5) {
     fill: 0.96,
     grab,
     pose,
-    onDraw: (v) => (view = v),
+    locked: () => !!aiming || !!held,
+    onDraw(v) {
+      view = v;
+      if (preview) pointOut();
+    },
   });
   // Leave some air above the build for flying blocks.
   viewer.frame([[middle[0], top + 1.5, middle[1]]], {});
+  function moveGrip(e) {
+    if (!held) return;
+    const [, x, y] = held.trail.at(-1);
+    if (e.clientX === x && e.clientY === y) return;
+    const dx = e.clientX - held.x,
+      dy = e.clientY - held.y;
+    if (!held.moving) {
+      if (Math.hypot(dx, dy) < 6) return;
+      held.moving = held.b.held = true;
+      shot = null;
+      learned = true;
+      canvas.classList.add('playing');
+      wake(held.b);
+      if (held.b === ball) ballAway = true;
+      fx('tick');
+      run();
+    }
+    held.trail.push([e.timeStamp, e.clientX, e.clientY]);
+    while (held.trail.length > 2 && e.timeStamp - held.trail[0][0] > 90) held.trail.shift();
+    const k = view.width / canvas.clientWidth / view.scale;
+    const [left, back, right, front] = walls;
+    const goal = held.from.map((v, i) => v + (view.r[i] * dx + view.u[i] * dy) * k);
+    held.goal = [
+      clamp(goal[0], left + 0.6, right - 0.6),
+      clamp(goal[1], 0.5, top + 4),
+      clamp(goal[2], back + 0.6, front - 0.6),
+    ];
+  }
   const reset = follow(canvas, {
     down: () => !!held,
-    move(e) {
-      if (!held) return;
-      const dx = e.clientX - held.x,
-        dy = e.clientY - held.y;
-      if (!held.moving) {
-        if (Math.hypot(dx, dy) < 6) return;
-        held.moving = held.b.held = true;
-        learned = true;
-        canvas.classList.add('playing');
-        wake(held.b);
-        if (held.b === ball) ballAway = true;
-        fx('tick');
-        run();
-      }
-      held.trail.push([e.timeStamp, e.clientX, e.clientY]);
-      while (held.trail.length > 2 && e.timeStamp - held.trail[0][0] > 90) held.trail.shift();
-      const k = view.width / canvas.clientWidth / view.scale;
-      const [left, back, right, front] = walls;
-      const goal = held.from.map((v, i) => v + (view.r[i] * dx + view.u[i] * dy) * k);
-      held.goal = [
-        clamp(goal[0], left + 0.6, right - 0.6),
-        clamp(goal[1], 0.5, top + 4),
-        clamp(goal[2], back + 0.6, front - 0.6),
-      ];
-    },
+    move: moveGrip,
     up(e, released) {
       if (!held) return;
-      const { b, moving, trail, at } = held;
+      // A short swipe can end before the first animation frame or even
+      // before pointermove. Keep it a pull or flick, never a tap to throw.
+      if (released) moveGrip(e);
+      const { b, moving, trail, at, owner } = held;
       const wasBall = b === ball;
       if (!moving) {
+        // Grabbing a resting piece paused the ball's return. Resume it
+        // even if the device cancels the touch before the hand moves.
+        if (!released) return interrupt();
         drop();
-        if (!released) return;
         // Tap a block and the ball flies at it.
-        return wasBall ? throwBall() : launch(at, 14);
+        return wasBall ? throwBall() : launch(at, { index: owner });
       }
       const box = canvas.getBoundingClientRect();
       const [since, x, y] = trail[0];
       const [until, toX, toY] = trail.at(-1);
-      const time = (until - since) / 1000;
-      const fresh = released && e.timeStamp - until < 140 && time > 0;
+      const time = Math.max(beat, (until - since) / 1000);
+      const fresh = released && e.timeStamp - until < 140;
       const vx = fresh ? (toX - x) / time : 0,
         vy = fresh ? (toY - y) / time : 0;
       const pace = Math.hypot(vx, vy) / box.height;
       if (wasBall && pace > 0.5) {
-        // Aim where the finger was heading.
-        const target = through(toX - box.left + vx * 0.1, toY - box.top + vy * 0.1);
+        // Aim a little ahead of the hand. A very quick swipe or a release
+        // off the tray must not send the ball hundreds of blocks away.
+        const ahead = Math.min(0.1, 0.25 / pace);
+        const target = through(
+          clamp(toX - box.left + vx * ahead, 0, box.width),
+          clamp(toY - box.top + vy * ahead, 0, box.height),
+        );
         target[1] = clamp(target[1], radius, top + 1);
-        launch(target, clamp(pace * 8, 12, 20));
+        launch(target, { speed: clamp(pace * 8, 12, 20) });
         return drop();
       }
+      if (released && !held.pulled) pull();
       for (let i = 0; i < 3; i++) b.v[i] = clamp(b.v[i], -10, 10);
       drop();
       run();
     },
   });
   function interrupt() {
+    if (aiming) cancelAim();
     if (!held) return;
     reset();
     drop();
     // Settle anything in the air without interpreting the interruption as a throw.
     if (ballAway || awake()) run();
   }
-  canvas.addEventListener('lostpointercapture', interrupt);
+  const lostGrip = (e) => {
+    if (held?.id === e.pointerId) interrupt();
+  };
+  canvas.addEventListener('lostpointercapture', lostGrip);
   addEventListener('blur', interrupt);
   addEventListener('pagehide', interrupt);
   addEventListener('resize', interrupt);
+  function escape(e) {
+    if (e.key !== 'Escape' || !cancelAim()) return;
+    e.stopPropagation();
+    e.preventDefault();
+  }
+  function visibility() {
+    if (document.hidden) interrupt();
+  }
+  document.addEventListener('keydown', escape, true);
+  document.addEventListener('visibilitychange', visibility);
   canvas.addEventListener('keydown', keys);
+  power.addEventListener('keydown', keys);
+  button.addEventListener('keydown', keys);
   canvas.addEventListener('pointermove', hover);
-  $('[data-action="throw-ball"]', bar).onclick = throwBall;
   $('[data-action="rebuild"]', bar).onclick = rebuild;
   tell();
   paint(false);
@@ -475,13 +706,17 @@ export function ownToy(canvas, pieces, initialYaw = 0.5) {
   });
   return {
     turn: viewer.turn,
+    cancelAim,
     // The picture shows the build as it was made.
     snapshot: () => ({ ...viewer.snapshot(), parts: wood }),
     destroy() {
+      document.removeEventListener('keydown', escape, true);
+      document.removeEventListener('visibilitychange', visibility);
+      resetAim();
       removeEventListener('blur', interrupt);
       removeEventListener('pagehide', interrupt);
       removeEventListener('resize', interrupt);
-      canvas.removeEventListener('lostpointercapture', interrupt);
+      canvas.removeEventListener('lostpointercapture', lostGrip);
       reset();
       drop();
       cancelAnimationFrame(raf);

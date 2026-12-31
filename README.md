@@ -48,7 +48,11 @@ There are 321 steps in total. Get one star for finishing, one for avoiding mista
 
 **Move one part at a time** on the pencil cup, flower box, tall ship, chest of drawers and swing set. Touch a part or choose its name above the slider. Hold one swing and push the other with a second finger. You can also set one swing with the slider, then move the other. Choose **Both swings** to play the whole set again. With **Less motion** on, each part stays where you leave it.
 
-**Knock down your own toys.** Press **Play** in Free Build to try the work in progress without saving it. Flick the red ball at it, or tap the block you want to hit. Drag a block to pull it out and watch the rest fall. **Rebuild** puts every block back, and **Keep building** returns to your unchanged desk. The ball waits on the side facing you, so turn the tray to aim from somewhere else. On a keyboard, press Enter to throw, N or Shift+N to choose a block and P to pull it out. With **Less motion** on, you go straight to the result.
+**Knock down your own toys.** Press **Play** in Free Build to try an unfinished toy. Flick the red ball, tap a block to throw at it, or pull a block out by hand. **Rebuild** puts every block back. **Keep building** returns to your unchanged desk.
+
+**Aim a throw** by dragging **Throw** onto a block. The ring marks your target. Follow the dots to see where the ball will go. An X means another block gets hit first. Try power 1 to lob the ball over it, power 5 for a fast throw, or turn the tray to try another side. You can hold your target with one finger and change the power with another. Let go over a block to throw or move away to cancel. With **Less motion** on, you see the same guide and go straight to the result.
+
+On the play tray, press N or Shift+N to choose a block. Use 1–5 to set the power, Enter to throw or P to pull the block out. Esc cancels your aim.
 
 **Story** opens *Room for One More*. Sky wants to invite her friends for tea. How will a fox fit through a birdhouse door? Read the first page right away, then unlock another illustrated page for every ten different projects. You can build in any order, skip the story or come back later. Each player has a bookmark. Turn pages with the buttons or arrow keys and tap the speaker to listen.
 

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { starters } from '../src/blocks.js';
 import { bodiesFor } from '../src/solids.js';
-import { angles, between, body, matrix, sphere, tumble, wake } from '../src/tumble.js';
+import { angles, between, body, matrix, sphere, throwPath, tumble, wake } from '../src/tumble.js';
 
 const walls = [-7, -7, 7, 7];
 function run(bodies, seconds = 12) {
@@ -62,4 +62,53 @@ test('Every kind of block stands still', () => {
       run(bodies);
       assert.ok(Math.hypot(...bodies[0].p.map((v, i) => v - home[i])) < 0.05, 'Kind ' + kind);
     }
+});
+
+test('The dotted guide stops at the first real contact without disturbing the build', () => {
+  const dt = 1 / 120;
+  for (const { pieces } of starters) {
+    for (const from of [
+      [0.2, 0.6, 4.5],
+      [-3.1, 0.6, 3.4],
+    ]) {
+      for (const [index] of pieces.entries()) {
+        for (let power = 1; power <= 5; power++) {
+          const blocks = bodiesFor(pieces);
+          const ball = body(sphere(0.6, 14), from);
+          const all = [...blocks, ball];
+          const target = [...blocks[index].p];
+          const plan = throwPath(ball, blocks[index].p, power, blocks, dt);
+          assert.deepEqual(ball.p, from);
+          assert.deepEqual(blocks[index].p, target);
+          assert.ok(all.every((b) => !b.awake));
+          assert.ok(plan.hit >= 0);
+          assert.ok(plan.at.every(Number.isFinite));
+          ball.v = plan.velocity;
+          wake(ball);
+          for (const position of plan.path) {
+            assert.ok(!blocks.some((b) => b.awake), 'Nothing else moved on the way');
+            assert.deepEqual(ball.p, position);
+            tumble(all, walls, dt);
+          }
+          assert.ok(blocks[plan.hit].awake, 'The predicted block was hit');
+        }
+      }
+    }
+  }
+});
+
+test('A slow lob clears a block that stops a strong throw', () => {
+  const blocks = bodiesFor([
+    [0, 3, 0, 4, 0, 0],
+    [0, 3, 0, 2, 0, 3],
+  ]);
+  const ball = body(sphere(0.6, 14), [0.1, 0.6, 3]);
+  const shots = [1, 2, 3, 4, 5].map((power) =>
+    throwPath(ball, blocks[1].p, power, blocks, 1 / 120),
+  );
+  assert.equal(shots[0].hit, 1);
+  assert.equal(shots[4].hit, 0);
+  for (let i = 1; i < shots.length; i++) {
+    assert.ok(Math.abs(shots[i - 1].velocity[2]) < Math.abs(shots[i].velocity[2]));
+  }
 });
