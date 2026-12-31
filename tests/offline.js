@@ -138,8 +138,14 @@ try {
   assert.equal((await wall()).length, 4);
   await p.keyboard.press('t');
   await p.locator('.playtime.own').waitFor();
+  await p.keyboard.press('n');
+  await p.keyboard.press('1');
+  assert.ok(await p.locator('.throw-guide').isVisible());
+  assert.equal(await p.getByRole('slider', { name: 'Throw power' }).inputValue(), '1');
+  await p.keyboard.press('5');
   await p.keyboard.press('Enter');
   await p.waitForFunction(() => +document.querySelector('.playtime.own').dataset.fallen > 0);
+  assert.ok(await p.locator('.throw-guide').isHidden());
   await p.keyboard.press('Escape');
   await p.locator('.board').waitFor();
   assert.equal((await wall()).length, 4);

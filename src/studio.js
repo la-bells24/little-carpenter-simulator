@@ -691,7 +691,7 @@ export function startStudio({ app, player, go, save, pop }) {
       const k = e.key.toLowerCase();
       if (play) {
         if (k !== 'escape') return;
-        keepBuilding();
+        if (!play.cancelAim()) keepBuilding();
       } else if (k === 'escape' && (start || held || stroke)) cancelGesture();
       else if (k === 'escape' && layer != null && e.target === canvas) {
         layer = null;
@@ -868,7 +868,8 @@ export function startStudio({ app, player, go, save, pop }) {
       <p>Drag a color onto the blocks, or choose the brush to start painting right on the board. Sweep the eraser over blocks to remove them. One Undo takes back a whole stroke.</p>
       <p>Drag an empty square to see the other side. Use <b>Turn block</b>, or tap with a second finger, to turn a block before you set it down.</p>
       <p>Use the <b>+</b> button to start fresh or try a ready-made design.</p>
-      <p>Press <b>Play</b> or T to try your toy. Knock it down, then press <b>Keep building</b> or Esc to get your work back.</p>
+      <p>Press <b>Play</b> or T to try your toy. Drag <b>Throw</b> onto a block. An X shows what gets in the way. Try power 1 to lob the ball over it. On a keyboard, choose a block with N, set the power with 1–5 and press Enter.</p>
+      <p>Press <b>Keep building</b> to get your work back. Esc cancels your aim or takes you back to the desk.</p>
       <p>Press <b>Save</b> to add a toy to My Builds. Keep up to 12 toys per player.</p>
       <p class="footnote">On a keyboard, use the arrows to pick a square. Page Down and Page Up pick a block in a stack. Enter adds a piece, M moves it and R turns it. Hold Space for a row, C to paint or Delete to erase as you move. Esc cancels. Use Ctrl or Command with Z to undo, and add Shift to redo.</p>
     </div>`,

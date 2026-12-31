@@ -3,6 +3,7 @@
 // bodies. Bodies sleep until something bumps them or slides out from under
 // them, so the part of a build that wasn't hit stays up.
 const gravity = 19;
+const drag = (dt) => 1 - 0.2 * dt;
 const skin = 0.05; // Corners are small round beads just inside the wood.
 const quiet = 0.3; // Seconds without movement before a body sleeps.
 const rounds = 9; // How often each step balances all the pushes.
@@ -133,23 +134,33 @@ function touching(bodies, [left, back, right, front]) {
     }
   return list;
 }
+function gap(f, x, y, z) {
+  return f[0] * x + f[1] * y + f[2] * z - f[3];
+}
+// Both live collisions and the throw guide use the same solid faces.
+function contactFace(faces, x, y, z, r) {
+  let near = -Infinity,
+    face;
+  for (const f of faces) {
+    const d = gap(f, x, y, z);
+    if (d > r) return null;
+    if (d > near) {
+      near = d;
+      face = f;
+    }
+  }
+  return face;
+}
+
 // The corners of a against the faces of b. Push out through the nearest face.
 function press(list, a, b) {
   const r = a.radius || skin;
   for (const faces of b.faces)
     for (const c of a.corners) {
       const [x, y, z] = c;
-      let near = -Infinity,
-        face;
-      for (const f of faces) {
-        const gap = f[0] * x + f[1] * y + f[2] * z - f[3];
-        if (gap > near) {
-          near = gap;
-          face = f;
-          if (gap > r) break;
-        }
-      }
-      if (near > r) continue;
+      const face = contactFace(faces, x, y, z, r);
+      if (!face) continue;
+      const near = gap(face, x, y, z);
       const [u, v, w] = face;
       meet(list, a, b, [x - u * near, y - v * near, z - w * near], u, v, w, r - near);
     }
@@ -273,7 +284,7 @@ export function tumble(bodies, walls, dt, knock) {
     const { p, v, w } = b;
     const slow = 1 - (b.radius ? 0.9 : 1.4) * dt;
     for (let i = 0; i < 3; i++) {
-      v[i] *= 1 - 0.2 * dt;
+      v[i] *= drag(dt);
       w[i] = Math.max(-18, Math.min(18, w[i] * slow));
       p[i] += v[i] * dt;
     }
@@ -293,4 +304,54 @@ export function tumble(bodies, walls, dt, knock) {
     else busy = true;
   }
   return busy;
+}
+
+// Trace a ball up to its first contact with the resting blocks. Keep the
+// prediction separate from the live bodies so aiming never wakes a stack.
+export function throwPath(ball, target, power, blocks, dt) {
+  const { radius, p: from } = ball;
+  const delta = target.map((n, i) => (i === 1 ? Math.max(radius, n) : n) - from[i]);
+  const far = Math.max(2, Math.hypot(...delta));
+  // The first two settings trade speed for height. Even at close range,
+  // a lob has time to clear another block before coming down.
+  const time = [0.78 + far * 0.035, 0.39 + far * 0.05, far / 14, far / 18, far / 22][power - 1];
+  const steps = Math.round(time / dt);
+  // Measure how far unit speed carries the ball and how much it will drop
+  // with the same gravity, air resistance and step order as tumble().
+  let unit = 1,
+    distance = 0,
+    falling = 0,
+    drop = 0;
+  const air = drag(dt);
+  for (let i = 0; i < steps; i++) {
+    unit *= air;
+    falling = (falling - gravity * dt) * air;
+    distance += unit * dt;
+    drop += falling * dt;
+  }
+  const velocity = delta.map((d, i) => (d - (i === 1 ? drop : 0)) / distance);
+  const v = [...velocity],
+    path = [[...from]];
+  for (let i = 0; i < steps; i++) {
+    v[1] -= gravity * dt;
+    for (let j = 0; j < 3; j++) v[j] *= air;
+    const p = path[i].map((x, j) => x + v[j] * dt);
+    path.push(p);
+    const [x, y, z] = p;
+    for (let hit = 0; hit < blocks.length; hit++) {
+      const b = blocks[hit];
+      const dx = x - b.p[0],
+        dy = y - b.p[1],
+        dz = z - b.p[2];
+      if (dx * dx + dy * dy + dz * dz > (b.size + radius) ** 2) continue;
+      for (const faces of b.faces) {
+        const face = contactFace(faces, x, y, z, radius);
+        if (!face) continue;
+        const near = gap(face, x, y, z);
+        const at = p.map((n, j) => n - face[j] * near);
+        return { velocity, path, hit, at };
+      }
+    }
+  }
+  return { velocity, path, hit: -1 };
 }
