@@ -52,7 +52,9 @@ function clear(next, cls = '') {
   app.replaceChildren();
   app.focus({ preventScroll: true });
 }
+let panelRoute;
 function pop(title, body, cls = '') {
+  panelRoute = location.hash;
   panel.className = cls;
   panel.innerHTML = `<div class="panel-head"><h2 id="panel-title">${title}</h2>${button('dismiss', 'Close', 'close')}</div>${body}`;
   if (!panel.open) panel.showModal();
@@ -420,11 +422,15 @@ panel.addEventListener('click', (e) => {
     panel.close();
 });
 panel.addEventListener('close', () => {
-  if (!panel.open && location.hash === '#story') history.replaceState(null, '', '#home');
-  if (!panel.open && location.hash === '#practice')
-    history.replaceState(null, '', '#levels/' + page);
+  // A close event can arrive after a new link was followed but before its
+  // hashchange. Only dismiss the route that actually opened this dialog.
+  if (panel.open) return;
+  if (location.hash === panelRoute) {
+    if (panelRoute === '#story') history.replaceState(null, '', '#home');
+    if (panelRoute === '#practice') history.replaceState(null, '', '#levels/' + page);
+  }
   // Drop the full-size certificate canvas as soon as the preview closes.
-  if (!panel.open) panel.replaceChildren();
+  panel.replaceChildren();
 });
 function updateSettings() {
   soundOn(state.sound);
