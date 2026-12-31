@@ -56,6 +56,15 @@ test('A held point follows the finger around a wheel and stops at the end of a t
   );
 });
 
+test('A tap on one drawer opens it during its own part of the demonstration', () => {
+  const { demo, touch } = demos.find(({ id }) => id === 32);
+  const drawer = { h: 0, v: 0, goal: null };
+  nudge(drawer, touch);
+  const elapsed = rest(drawer, touch);
+  assert.ok(elapsed >= 0.5 && elapsed < demo.seconds / 3);
+  assert.equal(drawer.h, 1);
+});
+
 test('Toys coast, swing and drop, and always come to rest', () => {
   for (const { id, name, touch } of demos) {
     for (const v of [-50, -1, 0, 1, 50]) {

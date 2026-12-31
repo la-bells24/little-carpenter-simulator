@@ -54,7 +54,9 @@ export function feel(id, seconds) {
   }
   return {
     kind,
-    seconds,
+    // The chest demonstration opens and closes all three drawers in turn.
+    // A tap on one drawer needs only its share of that time.
+    seconds: id === 32 ? seconds / drawers.length : seconds,
     toT,
     fromT,
     separate: separate.includes(id),

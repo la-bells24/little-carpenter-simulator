@@ -5,6 +5,7 @@ import { model } from './models.js';
 import { newDraft, ready, advance } from './puzzles.js';
 import { finish, nextLevel } from './store.js';
 import { spinButtons } from './turntable.js';
+import { canvasResize } from './render.js';
 import { finishedToy } from './playtime.js';
 import { unveil } from './unveil.js';
 import { party, bells } from './party.js';
@@ -183,7 +184,7 @@ export function startWorkshop({ app, state, player, level, save, go, pop, practi
     };
     job = tasks[step.type](ctx);
     message();
-    const resize = new ResizeObserver(() => job?.resize?.());
+    const resize = canvasResize(() => job?.resize?.());
     resize.observe(stage);
     stop = () => {
       resize.disconnect();
@@ -280,7 +281,8 @@ export function startWorkshop({ app, state, player, level, save, go, pop, practi
         $('.victory').addEventListener(type, (e) => {
           if (
             e.type === 'keydown'
-              ? e.target === canvas && e.key !== 'Tab'
+              ? (e.target === canvas && e.key !== 'Tab') ||
+                (e.target.matches('.playtime input') && e.key.toLowerCase() === 'n' && e.defaultPrevented)
               : e.target.closest('.playtime')
           )
             cloth?.whip();

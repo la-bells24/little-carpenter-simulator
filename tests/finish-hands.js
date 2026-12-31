@@ -249,6 +249,14 @@ await Promise.all([
     await t.p.locator('.playtime input').focus();
     await t.p.keyboard.press('ArrowRight');
   }),
+  without('pick a part', 4, async (t) => {
+    const slider = t.p.getByRole('slider');
+    await slider.press('n');
+    await t.revealed();
+    assert.equal(await slider.getAttribute('aria-label'), 'Blue pencil');
+    assert.ok(await t.p.locator('.part-ring').isVisible());
+    assert.ok(await slider.evaluate((e) => document.activeElement === e));
+  }),
   lessMotion(),
   leave(),
 ]);

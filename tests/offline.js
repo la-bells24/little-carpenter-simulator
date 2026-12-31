@@ -156,6 +156,18 @@ try {
     localStorage.setItem(key, JSON.stringify(state));
   }, key);
   await p.reload();
+  await p.goto(url + '#toy/32');
+  const toy = p.locator('.toy-view canvas');
+  const part = p.getByRole('combobox', { name: 'Choose a moving part' });
+  await toy.press('Shift+n');
+  await toy.press('Enter');
+  assert.equal(await part.inputValue(), 'Bottom drawer');
+  assert.equal(await p.getByRole('slider').inputValue(), '100');
+  await part.selectOption('Top drawer');
+  await p.getByRole('slider').fill('35');
+  await part.selectOption('Bottom drawer');
+  assert.equal(await p.getByRole('slider').inputValue(), '100');
+  assert.equal((await wall()).length, 4);
   await p.goto(url + '#story');
   for (const [index, page] of pages.entries()) {
     if (index) await p.locator('[data-action="story-page"]').click();
@@ -166,7 +178,7 @@ try {
   await p.waitForSelector('#award-form button:enabled');
   assert.deepEqual(errors, []);
   console.log(
-    'Offline campaign, resume, level map, Practice, Free Build, story and certificate passed with ' +
+    'Offline campaign, resume, level map, Practice, Free Build, toy parts, story and certificate passed with ' +
       cached +
       ' cached files.',
   );

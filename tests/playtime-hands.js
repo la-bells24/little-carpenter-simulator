@@ -216,9 +216,14 @@ async function feelings(touch, viewport) {
   await up();
   await still();
   assert.ok((await picture()) !== one);
-  assert.equal(await value(), 0);
+  const picker = p.locator('.part-choice select');
+  assert.equal(await picker.inputValue(), 'Bottom drawer');
+  near(await value(), 60, 8, 'the slider follows the bottom drawer');
   if (shots) await p.screenshot({ path: `${shots}/${touch ? 'touch' : 'mouse'}-drawers.png` });
-  // The slider brings the whole toy back.
+  // The slider now closes just that drawer. Choose all to reset the whole toy.
+  await p.locator('.motion-label input').press('Home');
+  assert.ok((await picture()) === one);
+  await picker.selectOption('');
   await p.locator('.motion-label input').press('Home');
   await still();
   await p.waitForTimeout(150);

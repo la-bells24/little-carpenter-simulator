@@ -62,6 +62,7 @@ export function paint({ level, stage, m, w, message, save, done, hinted }) {
     const { width, height } = view;
     const frame = toyFrame(view, fill);
     const box = wet.getBoundingClientRect();
+    const density = window.devicePixelRatio;
     wet.width = width;
     wet.height = height;
     const points = [];
@@ -84,7 +85,8 @@ export function paint({ level, stage, m, w, message, save, done, hinted }) {
       ...strokes,
       valid() {
         const b = wet.getBoundingClientRect();
-        return Math.abs(b.width - box.width) + Math.abs(b.height - box.height) < 1;
+        return window.devicePixelRatio === density &&
+          Math.abs(b.width - box.width) + Math.abs(b.height - box.height) < 1;
       },
       show() {
         ctx.clearRect(0, 0, width, height);

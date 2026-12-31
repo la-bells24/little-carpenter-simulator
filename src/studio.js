@@ -16,7 +16,7 @@ import {
 import { palette, spinButtons } from './turntable.js';
 import { ownToy, ownToyHelp } from './ownbuild.js';
 import { fx } from './audio.js';
-import { draw, finishes } from './render.js';
+import { canvasResize, draw, finishes } from './render.js';
 import { calm, coach, hand, middle } from './hands.js';
 import { dye } from './birdhouse.js';
 export { studioParts };
@@ -989,7 +989,7 @@ export function startStudio({ app, player, go, save, pop }) {
     toy.focus({ preventScroll: true });
     fx();
   }
-  const resize = new ResizeObserver(() => {
+  const resize = canvasResize(() => {
     if (!canvas.isConnected) return;
     drawBoard();
     drawBlocks();

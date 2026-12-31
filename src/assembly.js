@@ -72,7 +72,7 @@ export function nail({ stage, w, level, m, hinted, message, miss, check, save })
   function resize() {
     if (closeUp) house.placeHammer();
     else {
-      const key = canvas.clientWidth + 'x' + canvas.clientHeight;
+      const key = canvas.clientWidth + 'x' + canvas.clientHeight + '@' + window.devicePixelRatio;
       if (key !== lastSize) {
         lastSize = key;
         cam = draw(canvas, m.parts, { color: -1, yaw: 0.35, pitch: 0.21, fill: 0.86 });

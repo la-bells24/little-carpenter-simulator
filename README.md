@@ -44,7 +44,9 @@ There are 321 steps in total. Get one star for finishing, one for avoiding mista
 
 **Every finished toy waits under a cloth.** Pull it off, or just tap it. The stars land one by one and ring when you touch them, so slide across to play a tune. Tap the animal for a cheer and more confetti. The confetti lands on the bench, where you can sweep it about or throw another handful.
 
-**Play with a finished toy** by taking hold of the part that moves. Flick a windmill and it keeps turning. Pull a drawer open, push the swings, ring the bell or turn the clock hands. Let go of the marble and it rolls down the rest of the ramps. A tap gives a part a push. Drag the space around a toy, or a part that stays still, to look at it from another side. **Try it** and the slider play the same moves, and you can save a picture of your favorite pose. Return to **My Builds** to play again.
+**Play with a finished toy** by taking hold of the part that moves. Flick a windmill and it keeps turning. Pull a drawer open, push the swings, ring the bell or turn the clock hands. Let go of the marble and it rolls down the rest of the ramps. A tap gives a part a push. Drag the space around a toy, or a part that stays still, to look at it from another side. Save a picture of your favorite pose. Return to **My Builds** to play again.
+
+**Move one part at a time** on the pencil cup, flower box, tall ship, chest of drawers and swing set. Touch a part or choose its name above the slider. Hold one swing and push the other with a second finger. You can also set one swing with the slider, then move the other. Choose **Both swings** to play the whole set again. With **Less motion** on, each part stays where you leave it.
 
 **Knock down your own toys.** Press **Play** in Free Build to try the work in progress without saving it. Flick the red ball at it, or tap the block you want to hit. Drag a block to pull it out and watch the rest fall. **Rebuild** puts every block back, and **Keep building** returns to your unchanged desk. The ball waits on the side facing you, so turn the tray to aim from somewhere else. On a keyboard, press Enter to throw, N or Shift+N to choose a block and P to pull it out. With **Less motion** on, you go straight to the result.
 
@@ -57,6 +59,8 @@ There are 321 steps in total. Get one star for finishing, one for avoiding mista
 On a keyboard, use Tab to move between controls. Press Enter or Space to use them. That works for everything on the home screen's bench, the cloth and the stars as well. A few presses finish a nail, a cut or a hole. Arrow keys move the pencil and angle pointer, turn finished toys or choose squares on the Free Build board. Esc closes a menu or goes home.
 
 On the Free Build board, press Enter to add a block. Page Down and Page Up choose a block in a stack. M picks it up and R turns it. Hold Space and use the arrows to lay a row, C to paint or Delete to erase. You can brush across a lower layer or use Page Down to paint down a stack. Let go to keep the stroke or press Esc to cancel. Use Ctrl or Command with Z to undo and add Shift to redo. Press T to play with your toy and Esc to return to the desk.
+
+On a finished toy, press Enter or Space to try it. Press N or Shift+N on the toy or its slider to choose the next or previous part. Use the arrow keys on the slider to set the position of that part.
 
 To hammer with a keyboard, use Left and Right to choose a nail. Press Up to raise the hammer and Down to hit, or hold Space and let go. Enter gives a lighter hit. Try the [Birdhouse](https://la-bells24.github.io/little-carpenter-simulator/#practice/1/nail) or the numbered nails on the [Park bench](https://la-bells24.github.io/little-carpenter-simulator/#practice/14/nail).
 
