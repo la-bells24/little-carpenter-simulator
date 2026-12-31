@@ -9,6 +9,7 @@ import {
   cells,
   rowPlan,
   remove,
+  stackAt,
 } from '../src/blocks.js';
 
 test('A block set down anywhere on the board fits inside its edges', () => {
@@ -109,4 +110,8 @@ test('One erase stroke can take several supports away and settle the rest togeth
     [6, 2, 2, 1, 0, 1],
   ]);
   assert.equal(pieces[3][2], 3);
+  assert.deepEqual(stackAt(pieces, 2, 1), [0, 3, 4]);
+  assert.deepEqual(stackAt(pieces, 3, 1), [2, 3]);
+  assert.deepEqual(stackAt(pieces, 4, 1), [1, 3]);
+  assert.deepEqual(stackAt(pieces, 4, 2), []);
 });

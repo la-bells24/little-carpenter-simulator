@@ -6,6 +6,7 @@ import {
   rowPlan,
   remove,
   highest,
+  stackAt,
   topOf,
   studioParts,
   starters,
@@ -34,6 +35,7 @@ export function startStudio({ app, player, go, save, pop }) {
     play = null,
     hover = null,
     cursor = [3, 3],
+    layer = null, // Height picked with Page Up or Down. Otherwise work from the top.
     start = null,
     redraw,
     held = null, // A single block in the player's hand.
@@ -75,7 +77,7 @@ export function startStudio({ app, player, go, save, pop }) {
         ${button('studio-new', 'New build or template', 'plus')}
       </div>
       <div class="workplane">
-        <canvas class="board" tabindex="0" aria-label="Build here. Use the arrows to pick a square. Enter adds a piece, M moves it and R turns it. Hold Space for a row, C to paint or Delete to erase as you move. Press T to play with your toy."></canvas>
+        <canvas class="board" tabindex="0" aria-label="Build here. Use the arrows to pick a square and Page Up or Down to pick a block in a stack. Enter adds a piece, M moves it and R turns it. Hold Space for a row, C to paint or Delete to erase as you move. Press T to play with your toy."></canvas>
         <svg class="tile-highlight" aria-hidden="true"></svg>
       </div>
       <p class="building-tip" role="status"></p>
@@ -191,12 +193,12 @@ export function startStudio({ app, player, go, save, pop }) {
       return;
     }
     const mode = stroke?.type ?? tool;
-    const editing = !held && (mode === 'paint' || mode === 'erase');
+    const editing = !held && (hit.layer != null || mode === 'paint' || mode === 'erase');
     const [k, , , , r] = held?.piece ?? [kind, 0, 0, 0, rotation];
     const [x, z] = editing ? hit.spot : fitSquare(k, hit.spot, r);
     const target = editing && standing()[hit.index ?? highest(standing(), x, z).index];
     const piece = !editing && place(standing(), k, x, z, r, color).piece;
-    const y = target ? topOf(target) : (piece?.[2] ?? highest(standing(), x, z).high);
+    const y = target ? topOf(target) : (hit.layer ?? piece?.[2] ?? highest(standing(), x, z).high);
     highlight.setAttribute('viewBox', '0 0 ' + map.width + ' ' + map.height);
     const squares = target
       ? cells(target[0], target[1], target[3], target[4])
@@ -206,7 +208,7 @@ export function startStudio({ app, player, go, save, pop }) {
     const c =
       editing && mode === 'paint'
         ? finishes[color][1]
-        : editing || stroke?.error || !piece
+        : mode === 'erase' || stroke?.error || (!editing && !piece) || (editing && !target)
           ? '#f83923'
           : '#06c6b0';
     highlight.innerHTML = squares
@@ -217,20 +219,30 @@ export function startStudio({ app, player, go, save, pop }) {
           [0.49, 0.49],
           [-0.49, 0.49],
         ];
-        const points = corners
-          .map(([i, j]) =>
+        const outline = (h) =>
+          corners.map(([i, j]) =>
             map
-              .project([a - 3 + i, y, b - 3 + j])
+              .project([a - 3 + i, h, b - 3 + j])
               .slice(0, 2)
               .join(','),
-          )
-          .join(' ');
-        return `<polygon fill="${c}" fill-opacity=".53" stroke="#fff" stroke-width="3" points="${points}"/>`;
+          );
+        const face = outline(y);
+        let box = '';
+        if (hit.layer != null && target && !top) {
+          const feet = outline(target[2]);
+          const lines = feet.map((at, i) => 'M' + at + 'L' + face[i]).join('');
+          box = `<path d="M${feet.join('L')}Z${lines}" stroke="#fff" stroke-width="2" fill="none"/>`;
+        }
+        return (
+          box +
+          `<polygon fill="${c}" fill-opacity=".53" stroke="#fff" stroke-width="3" points="${face.join(' ')}"/>`
+        );
       })
       .join('');
   }
   function use(hit) {
     if (!hit) return;
+    layer = null;
     const [x, z] = fitSquare(kind, hit.spot, rotation);
     const { piece: added, error } = place(desk.pieces, kind, x, z, rotation, color);
     if (error) {
@@ -435,7 +447,8 @@ export function startStudio({ app, player, go, save, pop }) {
   // original pieces stay fixed until the hand comes up.
   function beginStroke(type, from, key) {
     mark(null);
-    stroke = { type, from, key, touched: new Set() };
+    stroke = { type, from, key, layer, touched: new Set() };
+    if (type === 'row') layer = null;
     if (type === 'paint' && !key) {
       stroke.brush = hand('brush');
       dye($('img, canvas', stroke.brush.el), color);
@@ -509,24 +522,29 @@ export function startStudio({ app, player, go, save, pop }) {
   function strokeAtCursor() {
     if (stroke.type === 'row') return showRow(cursor);
     const before = stroke.touched.size;
-    touchPiece(highest(desk.pieces, ...cursor).index);
+    const hit = cursorHit();
+    touchPiece(hit.index);
     showSweep(before);
-    mark({ spot: cursor });
+    mark(hit);
   }
   function endStroke(keep) {
     cancelAnimationFrame(redraw);
-    const { type, touched, preview, brush, key, from, error } = stroke;
+    const { type, touched, preview, brush, key, from, layer: before, error } = stroke;
     brush?.destroy();
     stroke = null;
     mark(null);
     if (!keep || !preview) {
-      if (key && !keep) cursor = from;
+      if (key && !keep) {
+        cursor = from;
+        layer = before;
+      }
       drawBoard();
       if (!keep) note('Canceled. Your build is unchanged.');
       else if (type === 'row') note(error || tip());
       else note(type === 'erase' ? eraseTip : 'Try brushing a block with a different color.');
     } else {
       const pieces = type === 'erase' ? remove(desk.pieces, ...touched) : preview;
+      if (type !== 'paint') layer = null;
       record();
       desk = { ...desk, pieces };
       if (type === 'row') {
@@ -542,7 +560,7 @@ export function startStudio({ app, player, go, save, pop }) {
         );
       refresh();
     }
-    if (key && document.activeElement === canvas) mark({ spot: cursor });
+    if (key && document.activeElement === canvas) mark(cursorHit());
   }
   function dip(c) {
     color = c;
@@ -578,6 +596,7 @@ export function startStudio({ app, player, go, save, pop }) {
   function begin(e, target) {
     if (!target || !e.isPrimary || e.button !== 0 || start) return;
     cancelGesture();
+    layer = null;
     landing?.();
     dragged = null;
     target.setPointerCapture(e.pointerId);
@@ -674,7 +693,11 @@ export function startStudio({ app, player, go, save, pop }) {
         if (k !== 'escape') return;
         keepBuilding();
       } else if (k === 'escape' && (start || held || stroke)) cancelGesture();
-      else if (start && k === 'r' && held) turnBlock();
+      else if (k === 'escape' && layer != null && e.target === canvas) {
+        layer = null;
+        mark(cursorHit());
+        note(tip());
+      } else if (start && k === 'r' && held) turnBlock();
       else if (start || held || stroke) return;
       else if ((e.ctrlKey || e.metaKey) && !e.altKey && k === 'z') {
         const button = sel(e.shiftKey ? 'redo' : 'undo');
@@ -690,7 +713,37 @@ export function startStudio({ app, player, go, save, pop }) {
   for (const el of [canvas, $('.block-tray'), $('.studio-swatches')])
     el.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
 
-  // Move the block over the square chosen with the arrow keys.
+  // Keyboard focus normally sits on the top piece of a stack.
+  function cursorHit() {
+    if (layer == null) return { spot: cursor, index: highest(desk.pieces, ...cursor).index };
+    // When painting or erasing sideways below the top, skip gaps instead
+    // of picking a different layer on a neighboring stack.
+    const index = stackAt(desk.pieces, ...cursor).find((i) => {
+      const piece = desk.pieces[i];
+      return piece[2] <= layer && layer < topOf(piece);
+    });
+    return { spot: cursor, layer, index: index ?? -1 };
+  }
+  function pickLayer(delta) {
+    const stack = stackAt(desk.pieces, ...cursor);
+    if (!stack.length) return note('There’s no block on this square.');
+    const current = stack.indexOf(cursorHit().index);
+    // A sideways stroke can pass through a gap below a bridge.
+    let next = current + delta;
+    if (current < 0) {
+      const below = stack.findLastIndex((i) => topOf(desk.pieces[i]) <= layer);
+      next = below + (delta > 0 ? 1 : 0);
+    }
+    const i = clamp(next, 0, stack.length - 1);
+    const [kind, , base, , , paint] = desk.pieces[stack[i]];
+    layer = base;
+    if (stroke) return strokeAtCursor();
+    mark(cursorHit());
+    note(
+      `${finishes[paint][0]} ${blockNames[kind].toLowerCase()} · ${i + 1} of ${stack.length} from the bottom.`,
+    );
+    fx('tick');
+  }
   function carryToCursor() {
     held.hit = { spot: cursor };
     mark(held.hit);
@@ -702,8 +755,9 @@ export function startStudio({ app, player, go, save, pop }) {
     held.float.move(left, y - held.float.unit * 0.6);
   }
   function command(key) {
-    const { index } = highest(standing(), ...cursor);
+    const { index } = cursorHit();
     if (key === 'r') {
+      layer = null;
       turnBlock();
       if (held) carryToCursor();
       else {
@@ -715,6 +769,7 @@ export function startStudio({ app, player, go, save, pop }) {
       if (key === 'm') drop();
     } else if (index < 0) note('There’s no block on this square.');
     else if (key === 'm') {
+      layer = null;
       lift([...desk.pieces[index]], index);
       held.key = true;
       cursor = [held.piece[1], held.piece[3]];
@@ -737,6 +792,10 @@ export function startStudio({ app, player, go, save, pop }) {
     const letter = key.toLowerCase();
     if (!key.startsWith('Arrow')) {
       if (key === 'Tab') return;
+      if (!held && stroke?.type !== 'row' && (key === 'PageUp' || key === 'PageDown')) {
+        e.preventDefault();
+        return pickLayer(key === 'PageUp' ? 1 : -1);
+      }
       if (stroke) {
         e.preventDefault();
         return;
@@ -775,6 +834,7 @@ export function startStudio({ app, player, go, save, pop }) {
       clamp(cursor[1] + Math.round(dz * Math.cos(a) - dx * Math.sin(a)), 0, side - 1),
     ];
     if (stroke) return strokeAtCursor();
+    layer = null;
     if (held) carryToCursor();
     else mark({ spot: cursor });
     note(
@@ -792,7 +852,7 @@ export function startStudio({ app, player, go, save, pop }) {
     );
   };
   canvas.onfocus = () => {
-    if (!start && !held && !stroke) mark({ spot: cursor });
+    if (!start && !held && !stroke) mark(cursorHit());
   };
   canvas.onblur = () => {
     if (held?.key || stroke?.key) cancelGesture();
@@ -810,7 +870,7 @@ export function startStudio({ app, player, go, save, pop }) {
       <p>Use the <b>+</b> button to start fresh or try a ready-made design.</p>
       <p>Press <b>Play</b> or T to try your toy. Knock it down, then press <b>Keep building</b> or Esc to get your work back.</p>
       <p>Press <b>Save</b> to add a toy to My Builds. Keep up to 12 toys per player.</p>
-      <p class="footnote">On a keyboard, use the arrow keys on the board. Enter places a piece, M moves it and R turns it. Hold Space for a row, C to paint or Delete to erase while you move. Esc cancels. Use Ctrl or Command with Z to undo, and add Shift to redo.</p>
+      <p class="footnote">On a keyboard, use the arrows to pick a square. Page Down and Page Up pick a block in a stack. Enter adds a piece, M moves it and R turns it. Hold Space for a row, C to paint or Delete to erase as you move. Esc cancels. Use Ctrl or Command with Z to undo, and add Shift to redo.</p>
     </div>`,
     );
   }
@@ -980,6 +1040,7 @@ export function startStudio({ app, player, go, save, pop }) {
         case 'studio-copy':
           return store(-1);
         case 'studio-start':
+          layer = null;
           record();
           desk = { ...(starters[+el.dataset.which] || { pieces: [], name: '' }), slot: -1 };
           panel.close();
@@ -988,12 +1049,14 @@ export function startStudio({ app, player, go, save, pop }) {
           break;
         case 'studio-undo':
           if (!undo.length) return;
+          layer = null;
           redo.push(desk);
           desk = undo.pop();
           note('Undone.');
           break;
         case 'studio-redo':
           if (!redo.length) return;
+          layer = null;
           undo.push(desk);
           desk = redo.pop();
           note('Put back.');

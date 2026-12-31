@@ -491,6 +491,66 @@ async function returnToDesk() {
   );
 }
 
+async function beneathAPlank() {
+  // Two posts holding up a plank with a gap in the middle.
+  const start = [
+    [2, 3, 0, 3, 0, 1],
+    [2, 5, 0, 3, 0, 2],
+    [0, 4, 0, 2, 0, 3],
+    [1, 4, 3, 3, 0, 4],
+    [6, 3, 4, 3, 0, 5],
+  ];
+  const { p, pieces, errors, context } = await builder(
+    false,
+    { width: 390, height: 844 },
+    start,
+    'reduce',
+  );
+  const board = p.locator('.board');
+  const tip = () => p.locator('.building-tip').innerText();
+  const type = async (...keys) => {
+    for (const k of keys) await p.keyboard.press(k);
+  };
+  await board.focus();
+  await type('PageDown');
+  assert.match(await tip(), /plank.*2 of 3/i);
+  assert.equal(await p.locator('.tile-highlight polygon').count(), 3);
+  await type('PageDown', 'PageDown');
+  assert.match(await tip(), /post.*1 of 3/i);
+  if (shots) await p.screenshot({ path: shots + '/lower-block.png' });
+  await type('PageUp', 'PageUp');
+  assert.match(await tip(), /window.*3 of 3/i);
+  // A stroke down the stack counts once. Escape cancels it.
+  await p.keyboard.down('c');
+  await type('PageDown', 'PageDown', 'Escape');
+  await p.keyboard.up('c');
+  assert.deepEqual(await pieces(), start);
+  await p.keyboard.down('c');
+  await type('PageDown', 'PageDown');
+  await p.keyboard.up('c');
+  assert.deepEqual(
+    (await pieces()).map((q) => q[5]),
+    [0, 2, 3, 0, 0],
+  );
+  await type('Control+z', 'PageDown', 'PageDown');
+  // Continue across the bottom without touching the plank or window.
+  await p.keyboard.down('Delete');
+  await type('ArrowRight', 'ArrowRight');
+  await p.keyboard.up('Delete');
+  assert.deepEqual(await pieces(), [
+    [0, 4, 0, 2, 0, 3],
+    [1, 4, 0, 3, 0, 4],
+    [6, 3, 1, 3, 0, 5],
+  ]);
+  await type('Control+z', 'PageDown', 'm', 'ArrowDown', 'Enter');
+  assert.deepEqual((await pieces()).at(-1), [2, 5, 0, 4, 0, 2]);
+  await type('Control+z');
+  assert.deepEqual(await pieces(), start);
+  assert.deepEqual(errors, []);
+  await context.close();
+  console.log('Picked, painted, erased and moved lower blocks under a plank with the keyboard');
+}
+
 async function byKeyboard() {
   const start = [
     [0, 3, 0, 3, 0, 1],
@@ -538,6 +598,7 @@ try {
     byHand('touch 390×844', true, { width: 390, height: 844 }),
     byHand('touch 844×390', true, { width: 844, height: 390 }),
     byKeyboard(),
+    beneathAPlank(),
   ]);
   await Promise.all([
     returnToDesk(),

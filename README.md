@@ -56,7 +56,7 @@ There are 321 steps in total. Get one star for finishing, one for avoiding mista
 
 On a keyboard, use Tab to move between controls. Press Enter or Space to use them. That works for everything on the home screen's bench, the cloth and the stars as well. A few presses finish a nail, a cut or a hole. Arrow keys move the pencil and angle pointer, turn finished toys or choose squares on the Free Build board. Esc closes a menu or goes home.
 
-On the Free Build board, press Enter to add a block. M picks one up and R turns it. Hold Space and use the arrows to lay a row, C to paint or Delete to erase. Let go to keep the stroke or press Esc to cancel. Use Ctrl or Command with Z to undo and add Shift to redo. Press T to play with your toy and Esc to return to the desk.
+On the Free Build board, press Enter to add a block. Page Down and Page Up choose a block in a stack. M picks it up and R turns it. Hold Space and use the arrows to lay a row, C to paint or Delete to erase. You can brush across a lower layer or use Page Down to paint down a stack. Let go to keep the stroke or press Esc to cancel. Use Ctrl or Command with Z to undo and add Shift to redo. Press T to play with your toy and Esc to return to the desk.
 
 To hammer with a keyboard, use Left and Right to choose a nail. Press Up to raise the hammer and Down to hit, or hold Space and let go. Enter gives a lighter hit. Try the [Birdhouse](https://la-bells24.github.io/little-carpenter-simulator/#practice/1/nail) or the numbered nails on the [Park bench](https://la-bells24.github.io/little-carpenter-simulator/#practice/14/nail).
 

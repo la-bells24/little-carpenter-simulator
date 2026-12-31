@@ -34,6 +34,15 @@ export function highest(pieces, x, z) {
   });
   return { high, index };
 }
+// A keyboard player can reach the sides of a stack, including a post
+// under one end of a plank. Count a tall piece only once.
+export function stackAt(pieces, x, z) {
+  const stack = [];
+  pieces.forEach(([kind, a, , b, r], index) => {
+    if (cells(kind, a, b, r).some(([u, v]) => u === x && v === z)) stack.push(index);
+  });
+  return stack.sort((a, b) => pieces[a][2] - pieces[b][2]);
+}
 export function place(pieces, kind, x, z, rotation, color) {
   if (pieces.length >= maxPieces)
     return { error: 'This build is full. Save it or remove a piece.' };
