@@ -2,20 +2,26 @@
 // move them, put them away and paint them.
 import assert from 'node:assert/strict';
 import { launch } from './server.js';
-import { fresh, key } from '../src/store.js';
+import { fresh, key, makePlayer } from '../src/store.js';
+import { starters } from '../src/blocks.js';
 
 const shots = process.env.SHOTS; // A folder for pictures taken while a block is in the air.
 const { browser, url, close } = await launch();
 
-async function builder(touch, viewport, pieces = [], reducedMotion = 'no-preference') {
+async function builder(
+  touch,
+  viewport,
+  pieces = [],
+  reducedMotion = 'no-preference',
+  state = fresh(),
+) {
   const context = await browser.newContext({ viewport, hasTouch: touch, reducedMotion });
   const p = await context.newPage();
   const errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
   p.setDefaultTimeout(9000);
-  const state = fresh();
   state.sound = false;
-  state.players[0].desk = { pieces, slot: -1, name: '' };
+  state.players[state.current].desk ??= { pieces, slot: -1, name: '' };
   await p.goto(url);
   await p.evaluate(([k, s]) => localStorage.setItem(k, JSON.stringify(s)), [key, state]);
   await p.reload();
@@ -43,25 +49,29 @@ async function builder(touch, viewport, pieces = [], reducedMotion = 'no-prefere
   };
   const tray = (kind) => middle(`.block[data-kind="${kind}"] canvas`);
   const pieces_ = () =>
-    p.evaluate((k) => JSON.parse(localStorage.getItem(k)).players[0].desk.pieces, key);
+    p.evaluate(
+      ([k, i]) => JSON.parse(localStorage.getItem(k)).players[i].desk.pieces,
+      [key, state.current],
+    );
   // Where the game's own camera shows a point of the standing build.
   const at = async (point) =>
     p.evaluate(
-      async ([base, k, point]) => {
+      async ([base, k, i, point]) => {
         const [{ camera }, { studioParts }] = await Promise.all(
           ['render', 'blocks'].map((name) => import(base + 'src/' + name + '.js')),
         );
-        const { pieces } = JSON.parse(localStorage.getItem(k)).players[0].desk;
+        const { pieces } = JSON.parse(localStorage.getItem(k)).players[i].desk;
         const r = document.querySelector('.board').getBoundingClientRect();
+        const top = document.querySelector('[data-action="studio-top"]').ariaPressed === 'true';
         const cam = camera(studioParts(pieces, true), r.width, r.height, {
-          yaw: 0.57,
-          pitch: 0.64,
+          yaw: top ? 0 : 0.57,
+          pitch: top ? Math.PI / 2 : 0.64,
           fill: 0.88,
         });
         const [x, y] = cam.project(point);
         return [r.x + x, r.y + y];
       },
-      [url, key, point],
+      [url, key, state.current, point],
     );
   // A finger holds a block by a point below it.
   const under = ([x, y]) => [x, y + (touch ? 46 : 0)];
@@ -145,12 +155,13 @@ async function byHand(name, touch, viewport) {
   await press('undo');
   assert.deepEqual(await pieces(), settled);
 
-  // One stroke of the brush paints two blocks and takes one Undo.
+  // Start at the front block so the brush doesn't cross the plank on its
+  // way in from the right. Paint both pieces and take it back with one Undo.
   await drag(
     await b.middle('.swatch[data-color="3"]'),
-    under(await at([-1, 0.6, 1.4])),
+    under(await at([1, 0.6, 2.4])),
     async () => {
-      const [x, y] = under(await at([1, 0.6, 2.4]));
+      const [x, y] = under(await at([-1, 0.6, 1.4]));
       await b.go([x, y]);
       await b.go([x + 1, y]);
       if (shots) await p.screenshot({ path: `${shots}/paint-${name}.png` });
@@ -213,6 +224,273 @@ async function byHand(name, touch, viewport) {
   console.log(`Carried, moved, put away and painted blocks: ${name}`);
 }
 
+async function strokeControls(touch, viewport) {
+  const { p, down, go, up, pieces, at, middle, under, context, errors, touches } = await builder(
+    touch,
+    viewport,
+    [],
+    touch ? 'reduce' : 'no-preference',
+  );
+  const press = async (act) => {
+    const el = p.locator('[data-action="studio-' + act + '"]').first();
+    await (touch ? el.tap() : el.click());
+  };
+  const tip = () => p.locator('.building-tip').innerText();
+  const picture = () => p.locator('.board').evaluate((c) => c.toDataURL());
+  const still = () =>
+    p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  const play = p.locator('[data-action="studio-play"]');
+  assert.equal(await play.isDisabled(), true);
+  await press('row');
+  const from = await at([-3, 0, 0]);
+  const to = await at([3, 0, 0]);
+  const center = await at([0, 0, 0]);
+  const initial = await picture();
+  await down(from);
+  await go(to);
+  await still();
+  assert.match(await tip(), /7 pieces/);
+  assert.deepEqual(await pieces(), [], 'Only the preview changes during the drag');
+  assert.notEqual(await picture(), initial);
+  if (shots) await p.screenshot({ path: shots + '/row-' + viewport.width + '.png' });
+  await go(center);
+  await still();
+  assert.match(await tip(), /4 pieces/);
+  await up();
+  const four = Array.from({ length: 4 }, (_, x) => [0, x, 0, 3, 0, 0]);
+  assert.deepEqual(await pieces(), four);
+  assert.equal(await play.isEnabled(), true);
+  await press('undo');
+  assert.deepEqual(await pieces(), []);
+  // A canceled row leaves redo intact.
+  await down(from);
+  await go(to);
+  if (touch) await touches('touchCancel', []);
+  else {
+    await p.keyboard.press('Escape');
+    await up();
+  }
+  assert.deepEqual(await pieces(), []);
+  await press('redo');
+  assert.deepEqual(await pieces(), four);
+  await press('undo');
+  await press('top');
+  const left = await at([-3, 0, 0]);
+  const right = await at([3, 0, 0]);
+  await down(left);
+  await go(right);
+  await up();
+  const seven = Array.from({ length: 7 }, (_, x) => [0, x, 0, 3, 0, 0]);
+  assert.deepEqual(await pieces(), seven);
+  // A whole row can go directly on top of the first one.
+  await down(right);
+  await go(left);
+  await up();
+  const wall = seven.concat([...seven].reverse().map(([k, x, , z, r, c]) => [k, x, 1, z, r, c]));
+  assert.deepEqual(await pieces(), wall);
+  await press('paint');
+  const blue = await middle('.swatch[data-color="3"]');
+  await down(blue);
+  await up();
+  await down(left);
+  await go(right);
+  await still();
+  assert.match(await tip(), /7 pieces/);
+  assert.deepEqual(await pieces(), wall);
+  await up();
+  const painted = wall.map((piece, i) => (i < 7 ? piece : [...piece.slice(0, 5), 3]));
+  assert.deepEqual(await pieces(), painted);
+  await press('undo');
+  assert.deepEqual(await pieces(), wall);
+  await press('redo');
+  assert.deepEqual(await pieces(), painted);
+  // Erase on the original picking map. Don't erase a layer just uncovered.
+  await press('erase');
+  await down(left);
+  await go(right);
+  await still();
+  await go(left);
+  await up();
+  assert.deepEqual(await pieces(), seven);
+  await press('undo');
+  assert.deepEqual(await pieces(), painted);
+  await press('redo');
+  assert.deepEqual(await pieces(), seven);
+
+  // Taking a color from the tray also bridges long gaps between move events.
+  await down(blue);
+  await go(under(left));
+  await go(under(right));
+  await up();
+  assert.deepEqual(
+    (await pieces()).map((q) => q[5]),
+    Array(7).fill(3),
+  );
+  await press('undo');
+  const interrupted = await picture();
+  await down(blue);
+  await go(under(left));
+  await go(under(right));
+  await still();
+  await p.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await up();
+  assert.equal(await p.locator('.hand').count(), 0);
+  assert.equal(await picture(), interrupted);
+  assert.deepEqual(await pieces(), seven);
+  // The play tray works with no saved toys. Exit during a throw.
+  await press('play');
+  const throwBall = p.locator('[data-action="throw-ball"]');
+  await (touch ? throwBall.tap() : throwBall.click());
+  const back = p.getByRole('button', { name: 'Keep building' });
+  await (touch ? back.tap() : back.click());
+  await p.locator('.board').waitFor();
+  assert.equal(await p.locator('[data-action="studio-top"]').getAttribute('aria-pressed'), 'true');
+  assert.deepEqual(await pieces(), seven);
+  await press('redo');
+  assert.deepEqual(
+    (await pieces()).map((q) => q[5]),
+    Array(7).fill(3),
+  );
+  await p.reload();
+  await p.locator('.board').waitFor();
+  assert.deepEqual(
+    (await pieces()).map((q) => q[5]),
+    Array(7).fill(3),
+  );
+  assert.deepEqual(errors, []);
+  await context.close();
+  console.log('Built, shortened, stacked, painted, erased and tested rows at ' + viewport.width);
+}
+
+async function returnToDesk() {
+  const state = fresh();
+  state.calm = true;
+  state.players.push(makePlayer('Taylor', 2));
+  state.current = 1;
+  const other = state.players[0];
+  other.designs = [starters[0]];
+  other.desk = { ...other.designs[0], slot: 0 };
+  const current = state.players[1];
+  current.designs = Array.from({ length: 12 }, (_, i) => ({
+    name: 'Toy ' + (i + 1),
+    pieces: [[0, i % 7, 0, 1, 0, 6]],
+  }));
+  current.desk = { ...current.designs[3], slot: 3 };
+  const { p, press, pieces, context, errors } = await builder(
+    false,
+    { width: 640, height: 480 },
+    [],
+    'no-preference',
+    state,
+  );
+  const read = () => p.evaluate((k) => JSON.parse(localStorage.getItem(k)), key);
+  const board = p.locator('.board');
+  const toy = p.locator('.toy-view canvas');
+  const pressKey = async (...keys) => {
+    for (const k of keys) await p.keyboard.press(k);
+  };
+  const sweep = async (key, direction, count) => {
+    await p.keyboard.down(key);
+    for (let i = 0; i < count; i++) await p.keyboard.press(direction);
+    await p.keyboard.up(key);
+  };
+  await press('top');
+  await board.focus();
+  await pressKey('ArrowLeft', 'ArrowLeft', 'ArrowLeft');
+  await sweep('Space', 'ArrowRight', 6);
+  const wall = await pieces();
+  assert.equal(wall.length, 8);
+  await p.locator('.swatch[data-color="4"]').press('Enter');
+  await board.focus();
+  await sweep('c', 'ArrowLeft', 6);
+  assert.deepEqual(
+    (await pieces()).slice(1).map((p) => p[5]),
+    Array(7).fill(4),
+  );
+  await sweep('Delete', 'ArrowRight', 6);
+  assert.deepEqual(await pieces(), current.desk.pieces);
+  await pressKey('Control+z', 'Control+z');
+  assert.deepEqual(await pieces(), wall);
+  await p.keyboard.down('Space');
+  await pressKey('ArrowLeft', 'Escape');
+  await p.keyboard.up('Space');
+  assert.deepEqual(await pieces(), wall);
+  await pressKey('Control+Shift+z');
+  const painted = await pieces();
+  assert.deepEqual(
+    painted.slice(1).map((p) => p[5]),
+    Array(7).fill(4),
+  );
+  // Leave some redo history, a turned arch and a cursor on the far right.
+  await p.locator('.block[data-kind="7"]').press('Enter');
+  await press('row');
+  await board.focus();
+  await pressKey('r');
+  const before = await read();
+  const boardView = await board.evaluate((c) => c.toDataURL());
+  await pressKey('t');
+  await toy.waitFor();
+  assert.equal(await toy.evaluate((c) => document.activeElement === c), true);
+  assert.equal(await p.locator('.playtime.own').count(), 1);
+  await pressKey('n', 'p');
+  await p.waitForFunction(() => +document.querySelector('.playtime.own').dataset.fallen > 0);
+  await p.locator('[data-action="rebuild"]').click();
+  await p.waitForFunction(() => +document.querySelector('.playtime.own').dataset.fallen === 0);
+  await toy.press('Enter');
+  await p.waitForFunction(() => +document.querySelector('.playtime.own').dataset.fallen > 0);
+  await pressKey('Escape');
+  await board.waitFor();
+  assert.deepEqual(
+    await read(),
+    before,
+    'Play and Rebuild leave both profiles and the desk intact',
+  );
+  assert.equal(await board.evaluate((c) => c.toDataURL()), boardView);
+  assert.equal(await board.evaluate((c) => document.activeElement === c), true);
+  assert.equal(await p.locator('.block[aria-pressed=true]').getAttribute('data-kind'), '7');
+  assert.equal(await p.locator('.swatch[aria-pressed=true]').getAttribute('data-color'), '4');
+  assert.equal(await p.locator('[data-action="studio-row"]').getAttribute('aria-pressed'), 'true');
+  await pressKey('Control+Shift+z');
+  assert.deepEqual(await pieces(), current.desk.pieces);
+  await pressKey('Meta+z', 'Enter');
+  assert.deepEqual((await pieces()).at(-1), [7, 6, 1, 3, 1, 4]);
+  await pressKey('Control+z');
+  assert.deepEqual(await pieces(), painted);
+  for (let i = 0; i < 3; i++) {
+    await press('play');
+    await toy.waitFor();
+    await p.locator('[data-action="turn-left"]').click();
+    await p.goBack();
+    await board.waitFor();
+    await p.goForward();
+    await toy.waitFor();
+    await pressKey('Escape');
+    await board.waitFor();
+    assert.equal(await p.locator('.playtime, .hand, .held-block, .coach').count(), 0);
+    assert.deepEqual(await read(), before);
+  }
+  // Reload the test tray, then edit and save the original slot.
+  await press('play');
+  await p.reload();
+  await toy.waitFor();
+  assert.deepEqual(await read(), before);
+  await p.locator('[data-action="studio-back"]').first().click();
+  await board.waitFor();
+  await press('save');
+  assert.equal(await p.locator('#toy-name').inputValue(), 'Toy 4');
+  await p.locator('.save-form button[type=submit]').click();
+  const saved = await read();
+  assert.deepEqual(saved.players[0], other);
+  const expected = structuredClone(current.designs);
+  expected[3].pieces = painted;
+  assert.deepEqual(saved.players[1].designs, expected);
+  assert.deepEqual(errors, []);
+  await context.close();
+  console.log(
+    'Keyboard strokes, play, Back, reload, full shelf, two players and Less motion passed',
+  );
+}
+
 async function byKeyboard() {
   const start = [
     [0, 3, 0, 3, 0, 1],
@@ -260,6 +538,12 @@ try {
     byHand('touch 390×844', true, { width: 390, height: 844 }),
     byHand('touch 844×390', true, { width: 844, height: 390 }),
     byKeyboard(),
+  ]);
+  await Promise.all([
+    returnToDesk(),
+    strokeControls(false, { width: 1024, height: 768 }),
+    strokeControls(true, { width: 390, height: 844 }),
+    strokeControls(true, { width: 844, height: 390 }),
   ]);
 } finally {
   await close();

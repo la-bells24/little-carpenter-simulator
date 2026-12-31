@@ -181,6 +181,8 @@ try {
   await p.locator('.board').tap();
   assert.equal((await desk()).pieces.length, 1);
   await tap('studio-undo');
+  // Turn the eraser off, since dragging now erases a whole stroke.
+  await tap('studio-erase');
   await tap('studio-top');
   await tap('studio-turn');
   const c = await center(p.locator('.board'));

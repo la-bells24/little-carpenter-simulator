@@ -7,6 +7,7 @@ export const side = 7,
 export const blockNames = ['Block', 'Plank', 'Post', 'Roof', 'Wheel', 'Drum', 'Window', 'Arch'];
 const spans = [1, 3, 1, 3, 1, 1, 1, 3];
 const heights = [1, 1, 3, 1, 1, 1, 1, 2];
+export const topOf = ([kind, , y]) => y + heights[kind];
 export function cells(kind, x, z, rotation) {
   const result = [];
   const r = Math.floor(spans[kind] / 2);
@@ -44,11 +45,33 @@ export function place(pieces, kind, x, z, rotation, color) {
     return { error: 'That stack is tall enough. Try a different square.' };
   return { piece: [kind, x, y, z, rotation, color] };
 }
-export function remove(pieces, index) {
+// Snap a row to the longer direction of the drag. A wide piece starts
+// another copy only once the hand crosses its edge. Never overlap copies
+// or shift the last one back on top of its neighbor at the board edge.
+export function rowPlan(pieces, kind, from, to, rotation, color) {
+  const axis = Math.abs(to[0] - from[0]) >= Math.abs(to[1] - from[1]) ? 0 : 1;
+  const step = rotation % 2 === axis ? spans[kind] : 1;
+  const direction = Math.sign(to[axis] - from[axis]) || 1;
+  const center = fitSquare(kind, from, rotation);
+  const added = [];
+  do {
+    const next = place(pieces.concat(added), kind, ...center, rotation, color);
+    if (next.error) return { error: next.error, blocked: center };
+    added.push(next.piece);
+    center[axis] += direction * step;
+  } while (
+    center[axis] >= Math.floor(step / 2) &&
+    center[axis] < side - Math.floor(step / 2) &&
+    (center[axis] - to[axis]) * direction <= Math.floor(step / 2)
+  );
+  return { added };
+}
+export function remove(pieces, ...indices) {
   // Let anything above a removed support settle on the next solid surface.
+  const erased = new Set(indices);
   const result = [];
   pieces.forEach(([kind, x, , z, rotation, color], i) => {
-    if (i === index) return;
+    if (erased.has(i)) return;
     const { piece } = place(result, kind, x, z, rotation, color);
     if (piece) result.push(piece);
   });

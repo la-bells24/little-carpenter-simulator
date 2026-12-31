@@ -129,6 +129,26 @@ try {
   await p.goto(url + '#free');
   await p.reload();
   await p.waitForSelector('.board');
+  // Build a wall, try knocking it down and undo the whole row, all offline.
+  await p.locator('.board').focus();
+  await p.keyboard.down('Space');
+  for (let i = 0; i < 3; i++) await p.keyboard.press('ArrowRight');
+  await p.keyboard.up('Space');
+  const wall = () => p.evaluate((k) => JSON.parse(localStorage[k]).players[0].desk.pieces, key);
+  assert.equal((await wall()).length, 4);
+  await p.keyboard.press('t');
+  await p.locator('.playtime.own').waitFor();
+  await p.keyboard.press('Enter');
+  await p.waitForFunction(() => +document.querySelector('.playtime.own').dataset.fallen > 0);
+  await p.keyboard.press('Escape');
+  await p.locator('.board').waitFor();
+  assert.equal((await wall()).length, 4);
+  await p.keyboard.press('Control+z');
+  assert.deepEqual(await wall(), []);
+  await p.keyboard.press('Control+Shift+z');
+  await p.reload();
+  await p.locator('.board').waitFor();
+  assert.equal((await wall()).length, 4);
   // Check the real book reader offline, including the art on the last page.
   await p.evaluate((key) => {
     const state = JSON.parse(localStorage.getItem(key));

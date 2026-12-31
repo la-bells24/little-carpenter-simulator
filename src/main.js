@@ -353,9 +353,11 @@ function runWorkshop(id, practice) {
     screen = null;
   };
 }
-function runStudio() {
+function runStudio(play) {
+  if (view === 'studio') return screen.showTray(play);
   clear('studio', 'studio');
   screen = startStudio({ app, state, player, go, save, pop });
+  if (play) screen.showTray(true);
   cleanup = () => {
     screen?.destroy();
     screen = null;
@@ -389,7 +391,7 @@ function route() {
       if (player.designs[id]) return showcase(id, true);
       break;
     case 'free':
-      return runStudio();
+      return runStudio(val === 'play');
   }
   home();
 }

@@ -114,6 +114,17 @@ async function byHand(name, viewport, touch) {
     return [box.x + at[0] * box.width, box.y + at[1] * box.height - 4];
   };
   assert.equal(await moved(), 0);
+  // Switching apps mid-drag should release the ball and the next grip.
+  const start = await ball();
+  await down(start);
+  await go([start[0] + 20, start[1]]);
+  await p.locator('canvas.playing').waitFor();
+  await p.evaluate(() => window.dispatchEvent(new Event('blur')));
+  assert.equal(await p.locator('.playing').count(), 0);
+  await up();
+  await press('rebuild');
+  await rest();
+  assert.equal(await moved(), 0);
   // Flick the ball at the castle.
   const from = await ball();
   await down(from);
@@ -197,7 +208,11 @@ async function byKeyboard(reducedMotion) {
   await rest();
   assert.equal(await moved(), 0);
   await p.locator('.toy-view canvas').focus();
-  for (let i = 0; i < 13; i++) await p.keyboard.press('n');
+  await p.keyboard.press('Shift+n');
+  assert.match(await p.locator('.score').innerText(), /Drum 13 of 13/);
+  await p.keyboard.press('n');
+  assert.match(await p.locator('.score').innerText(), /Plank 1 of 13/);
+  for (let i = 1; i < 13; i++) await p.keyboard.press('n');
   await p.keyboard.press('p');
   await rest();
   assert.ok((await moved()) > 0, 'P pulls out the chosen block');
